@@ -1,0 +1,12 @@
+.env
+.env.local
+*.pem
+!.empty-ca.pem
+backend/.venv/
+backend/var/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+frontend/node_modules/
+frontend/.next/
+frontend/next-env.d.ts

@@ -1,0 +1,44 @@
+[project]
+name = "orbit-backend"
+version = "0.1.0"
+description = "Orbit project management platform API"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.165,<1",
+  "uvicorn[standard]>=0.54",
+  "sqlalchemy>=2.1,<2.2",
+  "alembic>=1.20",
+  "psycopg[binary]>=3.3",
+  "pydantic>=2.14",
+  "pydantic-settings>=2.16",
+  "email-validator>=2.4",
+  "argon2-cffi>=25.1",
+  "pyjwt>=2.15",
+  "redis>=8.2",
+  "httpx>=0.29",
+  "structlog>=26.1",
+  "python-multipart>=0.0.34",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2", "ruff>=0.14"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "B008", "S105", "S106"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"app/seed.py" = ["S311"]
+"app/services/sample_data.py" = ["S311"]
+"app/services/ai/service.py" = ["E501"]  # prompt text
+"app/services/analytics.py" = ["E501"]  # human-readable signal text
