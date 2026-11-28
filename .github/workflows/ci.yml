@@ -36,7 +36,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE orbit LOGIN PASSWORD 'orbit_ci_password' NOSUPERUSER NOCREATEDB NOCREATEROLE"
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE orbit_test OWNER orbit"
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0
       - run: uv sync --frozen
       - run: uv run ruff check app tests
       - run: uv run ruff format --check app tests
