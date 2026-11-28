@@ -20,39 +20,22 @@ function ProfileTab() {
   const session = useSession();
   const qc = useQueryClient();
   const user = session.data?.user;
-  const [name, setName] = useState(user?.full_name ?? "");
   const [color, setColor] = useState(user?.avatar_color ?? "#6366f1");
-  const [pw, setPw] = useState({ current_password: "", new_password: "" });
   const save = useMutation({
-    mutationFn: () => patch("/auth/me", { full_name: name, avatar_color: color }),
+    mutationFn: () => patch("/auth/me", { avatar_color: color }),
     onSuccess: () => { toast.success("Profile saved"); qc.invalidateQueries({ queryKey: ["session"] }); },
-    onError: onErr,
-  });
-  const change = useMutation({
-    mutationFn: () => post("/auth/change-password", pw),
-    onSuccess: () => { toast.success("Password changed. Other sessions were signed out."); setPw({ current_password: "", new_password: "" }); },
     onError: onErr,
   });
   return (
     <div className="grid gap-4">
       <Card>
-        <CardHeader title="Profile" />
+        <CardHeader title="Profile" description="Your name and email come from your Microsoft account and update each time you sign in." />
         <CardBody>
           <form className="grid max-w-md gap-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-            <div className="flex items-center gap-3"><Avatar name={name} color={color} size={44} /><input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-8 w-10 rounded border" aria-label="Avatar color" /></div>
-            <Field label="Full name" htmlFor="pf-name"><Input id="pf-name" value={name} onChange={(e) => setName(e.target.value)} required /></Field>
+            <div className="flex items-center gap-3"><Avatar name={user?.full_name ?? ""} color={color} size={44} /><input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-8 w-10 rounded border" aria-label="Avatar color" /></div>
+            <Field label="Full name" htmlFor="pf-name"><Input id="pf-name" value={user?.full_name ?? ""} disabled /></Field>
             <Field label="Email" htmlFor="pf-email"><Input id="pf-email" value={user?.email ?? ""} disabled /></Field>
             <div><Button loading={save.isPending}>Save</Button></div>
-          </form>
-        </CardBody>
-      </Card>
-      <Card>
-        <CardHeader title="Password" description="Changing your password signs out every other session." />
-        <CardBody>
-          <form className="grid max-w-md gap-3" onSubmit={(e) => { e.preventDefault(); change.mutate(); }}>
-            <Field label="Current password" htmlFor="pw-cur"><Input id="pw-cur" type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} required /></Field>
-            <Field label="New password" htmlFor="pw-new" hint="At least 10 characters, mixing letters with numbers or symbols."><Input id="pw-new" type="password" autoComplete="new-password" minLength={10} value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} required /></Field>
-            <div><Button loading={change.isPending}>Change password</Button></div>
           </form>
         </CardBody>
       </Card>

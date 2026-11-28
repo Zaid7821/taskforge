@@ -26,7 +26,8 @@ class User(UUIDPk, Timestamps, Base):
 
     email: Mapped[str] = mapped_column(String(320), nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Microsoft Entra directory object ID (`oid` claim): the stable identity used for sign-in.
+    entra_object_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     avatar_color: Mapped[str] = mapped_column(String(16), nullable=False, default="#6366f1")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

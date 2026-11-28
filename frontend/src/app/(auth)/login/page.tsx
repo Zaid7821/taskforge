@@ -1,63 +1,66 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
-import { errorMessage, post } from "@/lib/api";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { buttonVariants } from "@/components/ui/button";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const qc = useQueryClient();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+/** Error codes the backend puts in /login?error=… when Microsoft sign-in fails. */
+const ERRORS: Record<string, string> = {
+  entra_denied: "Sign-in was cancelled, or your account doesn’t have access to Orbit. Ask your administrator if this keeps happening.",
+  entra_wrong_tenant: "That Microsoft account isn’t part of your organization. Sign in with your work account.",
+  entra_account_conflict: "Your email is already linked to a different Microsoft account. Ask your administrator.",
+  entra_no_email: "Your Microsoft account has no email address. Ask your administrator.",
+  account_inactive: "Your Orbit account has been deactivated.",
+  rate_limited: "Too many sign-in attempts. Wait a minute and try again.",
+};
+const FALLBACK = "Microsoft sign-in didn’t complete. Please try again.";
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    try {
-      await post("/auth/login", { email, password });
-      await qc.invalidateQueries({ queryKey: ["session"] });
-      const next = new URLSearchParams(window.location.search).get("next");
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }
+function MicrosoftLogo() {
+  return (
+    <svg viewBox="0 0 21 21" aria-hidden="true" className="size-4">
+      <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+      <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+    </svg>
+  );
+}
+
+function SignIn() {
+  const params = useSearchParams();
+  const code = params.get("error");
+  const error = code ? (ERRORS[code] ?? FALLBACK) : null;
+  const n = params.get("next");
+  const next = n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Sign in to your Orbit account.</p>
-      <form onSubmit={submit} className="mt-8 grid gap-4">
-        <Field label="Email" htmlFor="email">
-          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
-        </Field>
-        <Field label="Password" htmlFor="password">
-          <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
+      <h1 className="text-2xl font-semibold tracking-tight">Welcome to Orbit</h1>
+      <p className="mt-1 text-sm text-muted-foreground">Sign in with your work Microsoft account.</p>
+      <div className="mt-8 grid gap-4">
         {error && (
           <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
           </p>
         )}
-        <Button type="submit" size="lg" loading={loading}>
-          Sign in
-        </Button>
-      </form>
-      <p className="mt-6 text-sm text-muted-foreground">
-        New to Orbit?{" "}
-        <Link href="/register" className="font-medium text-foreground hover:underline">
-          Create an account
-        </Link>
-      </p>
+        {/* Plain link, not client routing: the API redirects to Microsoft and back, then sets the session cookies. */}
+        <a
+          href={`/api/v1/auth/entra/login?${new URLSearchParams({ next })}`}
+          className={buttonVariants({ variant: "secondary", size: "lg" })}
+          autoFocus
+        >
+          <MicrosoftLogo />
+          Sign in with Microsoft
+        </a>
+      </div>
     </>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <SignIn />
+    </Suspense>
   );
 }

@@ -1,12 +1,13 @@
 """Development seed: a demo organization with several people, a team, a goal and the sample project.
 
-    uv run python -m app.seed            # password printed once (random unless SEED_PASSWORD is set)
+    SEED_OWNER_EMAIL=you@yourcompany.com uv run python -m app.seed
 
-Refuses to run when ENVIRONMENT=production. Everything is created through the service layer.
+SEED_OWNER_EMAIL is your Microsoft Entra sign-in email: you become the owner of the demo organization and
+your account is linked the first time you sign in with Microsoft. The other demo people cannot sign in;
+they exist so boards, assignments and reports have data. Refuses to run when ENVIRONMENT=production.
 """
 
 import os
-import secrets
 import sys
 
 from sqlalchemy import select
@@ -15,12 +16,13 @@ from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.models import OrganizationMember, User, Workspace
 from app.models.enums import OrgRole, WorkspaceRole
-from app.services import auth, goals, orgs
+from app.services import goals, orgs
 from app.services.access import Access, Actor
+from app.services.auth import get_user_by_email, normalize_email
 from app.services.sample_data import create_sample_project
+from app.services.text import avatar_color_for
 
 PEOPLE = [
-    ("Priya Sharma", "priya@orbit.dev"),
     ("Alex Kim", "alex@orbit.dev"),
     ("Sam Okafor", "sam@orbit.dev"),
     ("Jordan Reyes", "jordan@orbit.dev"),
@@ -32,12 +34,24 @@ def main() -> int:
     if get_settings().environment == "production":
         print("Refusing to seed demo users in production.", file=sys.stderr)
         return 1
-    password = os.environ.get("SEED_PASSWORD") or f"Demo-{secrets.token_urlsafe(9)}"
+    owner_email = normalize_email(os.environ.get("SEED_OWNER_EMAIL", ""))
+    if "@" not in owner_email:
+        print("Set SEED_OWNER_EMAIL to the email you sign in to Microsoft with.", file=sys.stderr)
+        return 1
     with get_sessionmaker()() as db, db.begin():
         if db.scalar(select(User.id).where(User.email == PEOPLE[0][1])):
-            print("Demo data already exists (priya@orbit.dev). Drop the database to re-seed.")
+            print(f"Demo data already exists ({PEOPLE[0][1]}). Drop the database to re-seed.")
             return 0
-        users = [auth.register(db, email=email, password=password, full_name=name) for name, email in PEOPLE]
+        owner_user = get_user_by_email(db, owner_email)
+        if owner_user is None:
+            owner_user = User(
+                email=owner_email, full_name=owner_email.split("@")[0], avatar_color=avatar_color_for(owner_email)
+            )
+            db.add(owner_user)
+        teammates = [User(email=email, full_name=name, avatar_color=avatar_color_for(email)) for name, email in PEOPLE]
+        db.add_all(teammates)
+        db.flush()
+        users = [owner_user, *teammates]
         owner = Actor(user=users[0])
         org = orgs.create_organization(db, owner, "Northwind Labs", "Engineering")
         access = Access(db, owner)
@@ -68,8 +82,7 @@ def main() -> int:
             },
         )
     print("Seeded organization 'Northwind Labs' with project ATLAS.")
-    print("Sign in as any of:", ", ".join(email for _, email in PEOPLE))
-    print(f"Password: {password}")
+    print(f"Sign in with Microsoft as {owner_email} to open it.")
     return 0
 
 

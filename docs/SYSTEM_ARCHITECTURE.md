@@ -109,7 +109,13 @@ start/complete, deletes issues.
 
 ## 5. Authentication
 
-* Passwords hashed with **Argon2id** (`argon2-cffi`), rehash-on-login if params change.
+* **Sign-in is Microsoft Entra ID only** (OpenID Connect authorization-code flow with PKCE, single
+  tenant). `GET /api/v1/auth/entra/login` redirects to the tenant's authorize endpoint and keeps
+  `state`, `nonce` and the PKCE verifier in a signed, 10-minute `HttpOnly` cookie scoped to
+  `/api/v1/auth/entra`. `GET /api/v1/auth/entra/callback` checks `state`, redeems the code with the
+  client secret + verifier, and validates the ID token (RS256 via the tenant JWKS, `iss`, `aud`, `tid`,
+  `exp`, `nonce`). Users are keyed by the Entra `oid` (`users.entra_object_id`); name and email are
+  refreshed on each sign-in. There are no Orbit passwords. On success Orbit issues its own session below.
 * **Access token**: JWT (HS256, 15 min), claims `sub`, `iat`, `exp`, `jti`, `type`.
   Stored in an `HttpOnly; Secure; SameSite=Lax` cookie.
 * **Refresh token**: opaque 256-bit random value, only its SHA-256 stored
@@ -121,7 +127,7 @@ start/complete, deletes issues.
   `X-CSRF-Token` on every unsafe request; the server compares in constant time.
   Combined with SameSite=Lax cookies.
 * **Rate limiting**: Redis fixed-window counters per IP + identifier on auth
-  endpoints (login, register, refresh), per user on AI endpoints, plus a global
+  endpoints (Entra login/callback, refresh), per user on AI endpoints, plus a global
   per-IP ceiling. In-memory fallback when Redis is unavailable.
 * **WebSockets**: browser requests a 60-second single-purpose ticket
   (`POST /api/v1/realtime/ticket`, JWT `type=ws`) and connects with it; the
@@ -275,7 +281,7 @@ UI ──▶ /api/v1/ai/* ──▶ AIService ──▶ ContextBuilder (permissi
 | SQL injection | SQLAlchemy bound parameters only; filter AST whitelist |
 | XSS | React escaping; Markdown rendered without raw HTML; CSP headers; attachments served as downloads with `nosniff` |
 | CSRF | SameSite=Lax + double-submit token on unsafe methods |
-| Credential stuffing | Argon2id, rate limits, generic login errors |
+| Credential stuffing | No local passwords: Microsoft Entra ID (tenant MFA / Conditional Access apply), rate limits |
 | Token theft | Short access tokens, refresh rotation with reuse detection, logout revokes family |
 | Cross-tenant access | access service, composite FKs, 404 masking, tests per endpoint family; RLS (Phase 8) |
 | Malicious uploads | size cap enforced while reading, extension allowlist, server-assigned content type, magic-byte checks, UTF-8 check for text, sanitized filenames, random storage keys, path-containment check on download, `Content-Disposition: attachment` + `CSP: sandbox`, no SVG/HTML |

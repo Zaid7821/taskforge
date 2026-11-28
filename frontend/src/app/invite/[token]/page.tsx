@@ -39,10 +39,9 @@ export default function InvitePage() {
         {unauth ? (
           <div className="mt-6 grid gap-3">
             <h1 className="text-lg font-semibold">You’ve been invited to Orbit</h1>
-            <p className="text-sm text-muted-foreground">Sign in or create an account with the invited email address to accept.</p>
+            <p className="text-sm text-muted-foreground">Sign in with the Microsoft work account the invitation was sent to.</p>
             <div className="flex gap-2">
-              <Button asChild><Link href={`/login?next=${next}`}>Sign in</Link></Button>
-              <Button asChild variant="secondary"><Link href={`/register?next=${next}`}>Create account</Link></Button>
+              <Button asChild><Link href={`/login?next=${next}`}>Sign in with Microsoft</Link></Button>
             </div>
           </div>
         ) : preview.isError ? (

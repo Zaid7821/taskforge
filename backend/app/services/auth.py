@@ -1,4 +1,4 @@
-"""Registration, login, refresh-token rotation and logout."""
+"""Microsoft Entra sign-in → local session, refresh-token rotation and logout."""
 
 import uuid
 from dataclasses import dataclass
@@ -9,17 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
-from app.core.errors import Conflict, Unauthorized
+from app.core.errors import Unauthorized
 from app.core.logging import log
-from app.core.security import (
-    create_token,
-    hash_password,
-    needs_rehash,
-    new_opaque_token,
-    sha256_hex,
-    verify_password,
-)
+from app.core.security import create_token, new_opaque_token, sha256_hex
 from app.models import RefreshToken, User
+from app.services.entra import EntraIdentity
 from app.services.text import avatar_color_for
 
 
@@ -38,17 +32,41 @@ def get_user_by_email(db: Session, email: str) -> User | None:
     return db.scalar(select(User).where(func.lower(User.email) == normalize_email(email)))
 
 
-def register(db: Session, *, email: str, password: str, full_name: str) -> User:
-    email = normalize_email(email)
-    if get_user_by_email(db, email):
-        raise Conflict("An account with this email already exists", code="email_taken")
-    user = User(
-        email=email,
-        full_name=full_name.strip(),
-        password_hash=hash_password(password),
-        avatar_color=avatar_color_for(email),
+def upsert_entra_user(db: Session, identity: EntraIdentity) -> User:
+    """Find the user by Entra object ID; else link a pre-existing account with the same email; else create.
+
+    Name and email are refreshed from Entra on every sign-in, so the directory stays the source of truth.
+    """
+    user = db.scalar(select(User).where(User.entra_object_id == identity.object_id))
+    by_email = get_user_by_email(db, identity.email)
+    conflict = Unauthorized(
+        "This email is already linked to another Microsoft account; ask an administrator",
+        code="entra_account_conflict",
     )
-    db.add(user)
+    if user is None:
+        if by_email is not None and by_email.entra_object_id is None:
+            user = by_email
+            user.entra_object_id = identity.object_id
+            log.info("entra_account_linked", user_id=str(user.id))
+        elif by_email is not None:
+            # The email now belongs to a different directory object (e.g. a deleted and re-created account).
+            raise conflict
+        else:
+            user = User(
+                email=identity.email,
+                full_name=identity.full_name,
+                entra_object_id=identity.object_id,
+                is_active=True,
+                avatar_color=avatar_color_for(identity.email),
+            )
+            db.add(user)
+    elif by_email is not None and by_email.id != user.id:
+        raise conflict
+    if not user.is_active:
+        raise Unauthorized("Your Orbit account is deactivated", code="account_inactive")
+    user.email = identity.email
+    user.full_name = identity.full_name
+    user.last_login_at = datetime.now(UTC)
     db.flush()
     return user
 
@@ -72,14 +90,7 @@ def _access_for(user: User) -> str:
     return create_token(user.id, "access", get_settings().access_token_ttl_seconds)
 
 
-def login(db: Session, *, email: str, password: str, user_agent: str | None, ip: str | None) -> IssuedTokens:
-    user = get_user_by_email(db, email)
-    # verify_password always runs a hash comparison so timing doesn't reveal account existence.
-    if not verify_password(password, user.password_hash if user else None) or user is None or not user.is_active:
-        raise Unauthorized("Incorrect email or password", code="invalid_credentials")
-    if needs_rehash(user.password_hash):
-        user.password_hash = hash_password(password)
-    user.last_login_at = datetime.now(UTC)
+def start_session(db: Session, user: User, *, user_agent: str | None, ip: str | None) -> IssuedTokens:
     refresh = _issue_refresh(db, user, uuid.uuid4(), user_agent, ip)
     return IssuedTokens(_access_for(user), refresh, user)
 
@@ -124,14 +135,3 @@ def logout(db: Session, raw_refresh: str | None) -> None:
     token = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == sha256_hex(raw_refresh)))
     if token is not None:
         revoke_family(db, token.family_id)
-
-
-def change_password(db: Session, user: User, current: str, new: str) -> None:
-    if not verify_password(current, user.password_hash):
-        raise Unauthorized("Current password is incorrect", code="invalid_credentials")
-    user.password_hash = hash_password(new)
-    db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(UTC))
-    )

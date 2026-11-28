@@ -13,12 +13,12 @@
 
 ```bash
 cp .env.example .env
-# set SECRET_KEY (openssl rand -hex 32) and POSTGRES_PASSWORD in .env
+# set SECRET_KEY (openssl rand -hex 32), POSTGRES_PASSWORD and ENTRA_* (section 3) in .env
 docker compose up --build
 ```
 
-Open http://localhost:3000, register, and choose **Create sample project** during onboarding.
-Compose refuses to start without `SECRET_KEY` and `POSTGRES_PASSWORD`.
+Open http://localhost:3000, **Sign in with Microsoft**, and choose **Create sample project** during
+onboarding. Compose refuses to start without `SECRET_KEY`, `POSTGRES_PASSWORD` and the `ENTRA_*` values.
 
 Building behind a TLS-intercepting corporate proxy: set `BUILD_CA_FILE=/path/to/ca.pem` in
 `.env`; it is passed to the builds as a BuildKit secret (never baked into an image layer).
@@ -31,7 +31,41 @@ Building behind a TLS-intercepting corporate proxy: set `BUILD_CA_FILE=/path/to/
 > was run and tested end-to-end outside containers. Run the `images` job in CI (or
 > `docker compose build`) on a normally networked machine before the first deployment.
 
-## 3. Configuration
+
+## 3. Microsoft Entra ID sign-in (required)
+
+Orbit has no passwords: everyone signs in with their Microsoft work account (the same one used for
+Teams / Microsoft 365). Only accounts in **your** directory can sign in (single-tenant).
+
+1. **Entra admin center → Identity → Applications → App registrations → New registration.**
+   * Name: `Orbit`. Supported account types: **Accounts in this organizational directory only**.
+   * Redirect URI: platform **Web**, value `<PUBLIC_WEB_URL>/api/v1/auth/entra/callback`, e.g.
+     `http://localhost:3000/api/v1/auth/entra/callback` locally and
+     `https://orbit.yourcompany.com/api/v1/auth/entra/callback` in production (add both if needed).
+2. From the app's **Overview** copy **Directory (tenant) ID** → `ENTRA_TENANT_ID` and
+   **Application (client) ID** → `ENTRA_CLIENT_ID`.
+3. **Certificates & secrets → New client secret.** Copy the secret's **Value** (not its ID) →
+   `ENTRA_CLIENT_SECRET`. Note its expiry date; sign-in fails with `invalid_client` in the API logs
+   once it expires, so rotate it before then.
+4. No API permissions are needed beyond the default `User.Read`; Orbit only requests `openid profile email`.
+5. Optional, recommended: to allow only specific people or groups, open **Enterprise applications →
+   Orbit → Properties**, set **Assignment required?** to **Yes**, then add users/groups under
+   **Users and groups**. Unassigned users are turned away by Microsoft before reaching Orbit.
+6. Set `PUBLIC_WEB_URL` to the exact browser origin (scheme + host + port). In production also set
+   `COOKIE_SECURE=true` (HTTPS).
+
+How accounts work:
+
+* The first sign-in creates the Orbit user from the token (`oid`, name, `email` or UPN). After that the
+  user is matched by their Entra **object ID**, and name/email are refreshed from Entra on every sign-in.
+* Users that existed before Entra was enabled are linked automatically on their first Microsoft sign-in
+  when the email matches.
+* New users land on onboarding (create an organization) or accept an invitation sent to their work email.
+* Disabling a user in Entra blocks their next Microsoft sign-in, but a browser that is already signed in
+  keeps its Orbit session (refreshed every 15 minutes, up to 14 days). To cut access immediately, also set
+  `is_active = false` on the user in Orbit; their next refresh then fails.
+
+## 4. Configuration
 
 All configuration is environment-based; see `.env.example` (Compose), `backend/.env.example`
 and `frontend/.env.example`.
@@ -40,6 +74,10 @@ and `frontend/.env.example`.
 |---|---|---|
 | `SECRET_KEY` | — (required) | ≥ 32 random chars; rotating it signs everyone out |
 | `DATABASE_URL` | — | Use a dedicated DB role that **owns** the schema (RLS uses `FORCE`) |
+| `ENTRA_TENANT_ID` | — (required) | Directory (tenant) ID GUID; `common`/`organizations` are rejected |
+| `ENTRA_CLIENT_ID` | — (required) | Application (client) ID of the Orbit app registration |
+| `ENTRA_CLIENT_SECRET` | — (required) | Client secret **value**; keep in a secret manager and rotate before expiry |
+| `PUBLIC_WEB_URL` | `http://localhost:3000` | Exact browser origin; redirect URI = `<PUBLIC_WEB_URL>/api/v1/auth/entra/callback` |
 | `REDIS_URL` | `redis://localhost:6379/0` | Required for >1 API replica (rate limits + WebSocket fan-out) |
 | `CORS_ORIGINS` | `["http://localhost:3000"]` | Exact public web origin(s); also used for the WebSocket Origin check |
 | `COOKIE_SECURE` | `true` | Keep `true` behind HTTPS |
@@ -52,7 +90,7 @@ and `frontend/.env.example`.
 | `BACKEND_URL` (web build arg) | `http://api:8000` | Internal URL of the API, resolved at build time |
 | `NEXT_PUBLIC_WS_URL` (web build arg) | `ws://localhost:8000` | Public `wss://` URL of the API's WebSocket |
 
-## 4. Production topology
+## 5. Production topology
 
 ```
 Internet ─TLS─▶ reverse proxy (Caddy / nginx / ALB)
@@ -70,7 +108,7 @@ Internet ─TLS─▶ reverse proxy (Caddy / nginx / ALB)
 * Upload storage is a local directory behind a small interface (`services/collab.py`); swap
   it for object storage (S3/GCS) before running multiple API hosts without shared disk.
 
-## 5. Security checklist before going live
+## 6. Security checklist before going live
 
 - [ ] Strong `SECRET_KEY` and DB password from a secret manager, not `.env` on disk.
 - [ ] `COOKIE_SECURE=true`, HTTPS everywhere, HSTS at the proxy.
@@ -81,13 +119,13 @@ Internet ─TLS─▶ reverse proxy (Caddy / nginx / ALB)
 - [ ] Optional: nonce-based CSP via a Next.js `proxy.ts` to drop `'unsafe-inline'` from `script-src`.
 - [ ] Optional: email transport for invitations (today the admin copies a single-use link).
 
-## 6. Local development without Docker
+## 7. Local development without Docker
 
 ```bash
 # PostgreSQL 16 and Redis running locally
 cd backend && cp .env.example .env   # fill SECRET_KEY and DATABASE_URL
 uv sync && uv run alembic upgrade head
-SEED_PASSWORD='Choose-a-password-1' uv run python -m app.seed   # optional demo org
+SEED_OWNER_EMAIL=you@yourcompany.com uv run python -m app.seed   # optional demo org
 uv run uvicorn app.main:app --reload --port 8000
 
 cd ../frontend && cp .env.example .env.local && npm install && npm run dev

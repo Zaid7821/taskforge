@@ -9,21 +9,88 @@ os.environ.setdefault("REDIS_URL", "")
 os.environ.setdefault("COOKIE_SECURE", "false")
 os.environ.setdefault("UPLOAD_DIR", "/tmp/orbit-test-uploads")
 os.environ.setdefault("LOG_LEVEL", "WARNING")
+os.environ.setdefault("ENTRA_TENANT_ID", "11111111-2222-3333-4444-555555555555")
+os.environ.setdefault("ENTRA_CLIENT_ID", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
+os.environ.setdefault("ENTRA_CLIENT_SECRET", "test-client-secret")
 
 import itertools  # noqa: E402
+import time  # noqa: E402
+import uuid  # noqa: E402
+from urllib.parse import parse_qs, urlparse  # noqa: E402
 
+import jwt  # noqa: E402
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from alembic import command  # noqa: E402
+from app.core.config import get_settings  # noqa: E402
 from app.core.db import get_engine  # noqa: E402
 from app.core.ratelimit import reset_memory_limits  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
+from app.services import entra  # noqa: E402
 
 _counter = itertools.count()
+_IDP_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+class FakeEntra:
+    """Stands in for login.microsoftonline.com: mints RS256 ID tokens for codes the test hands out.
+
+    Only the network calls are faked (code redemption + JWKS lookup); state, nonce, PKCE, signature,
+    issuer, audience, tenant and expiry validation all run for real.
+    """
+
+    def __init__(self) -> None:
+        self.codes: dict[str, dict] = {}
+
+    def id_token(self, nonce: str, **overrides) -> str:
+        s = get_settings()
+        now = int(time.time())
+        claims = {
+            "iss": entra.expected_issuer(),
+            "aud": s.entra_client_id,
+            "tid": s.entra_tenant_id,
+            "sub": uuid.uuid4().hex,
+            "iat": now,
+            "nbf": now,
+            "exp": now + 3600,
+            "nonce": nonce,
+            "ver": "2.0",
+        }
+        claims.update(overrides)
+        return jwt.encode({k: v for k, v in claims.items() if v is not None}, _IDP_KEY, algorithm="RS256")
+
+    def redeem(self, code: str, verifier: str) -> str:
+        entry = self.codes.pop(code, None)
+        if entry is None:
+            from app.core.errors import Unauthorized
+
+            raise Unauthorized("bad code", code="entra_rejected")
+        return entry["token"]
+
+    def sign_in(self, client: "ApiClient", *, oid: str, email: str, name: str = "User", next: str = "/", **claims):
+        """Drive the real /entra/login → Microsoft → /entra/callback round trip; returns the callback response."""
+        start = client.c.get("/api/v1/auth/entra/login", params={"next": next}, follow_redirects=False)
+        assert start.status_code == 302, start.text
+        q = parse_qs(urlparse(start.headers["location"]).query)
+        code = uuid.uuid4().hex
+        token_claims = {"oid": oid, "email": email, "name": name, "preferred_username": email, **claims}
+        self.codes[code] = {"token": self.id_token(q["nonce"][0], **token_claims)}
+        return client.c.get(
+            "/api/v1/auth/entra/callback", params={"code": code, "state": q["state"][0]}, follow_redirects=False
+        )
+
+
+@pytest.fixture(autouse=True)
+def fake_entra(monkeypatch):
+    fake = FakeEntra()
+    monkeypatch.setattr(entra, "redeem_code", fake.redeem)
+    monkeypatch.setattr(entra, "signing_key", lambda _token: _IDP_KEY.public_key())
+    return fake
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -85,18 +152,14 @@ def _ok(resp, status=None):
 
 
 @pytest.fixture
-def make_user():
+def make_user(fake_entra):
     def _make(name: str = "User", email: str | None = None) -> tuple[ApiClient, dict]:
         n = next(_counter)
         email = email or f"user{n}@example.com"
         client = ApiClient()
-        user = _ok(
-            client.post(
-                "/api/v1/auth/register", json={"email": email, "password": "Corr3ct-horse!", "full_name": name}
-            ),
-            201,
-        )
-        return client, user
+        resp = fake_entra.sign_in(client, oid=str(uuid.uuid4()), email=email, name=name)
+        assert resp.status_code == 302 and resp.headers["location"] == "/", resp.headers.get("location")
+        return client, _ok(client.get("/api/v1/auth/me"))
 
     return _make
 

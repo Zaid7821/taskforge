@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Request, Response
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from app.api.deps import (
@@ -11,48 +14,83 @@ from app.api.deps import (
 )
 from app.core import ratelimit
 from app.core.config import get_settings
+from app.core.errors import AppError
+from app.core.logging import log
 from app.core.security import create_token
 from app.models import Organization, OrganizationMember
-from app.schemas.auth import (
-    ChangePasswordIn,
-    LoginIn,
-    MeOut,
-    RegisterIn,
-    UpdateProfileIn,
-    WsTicketOut,
-)
+from app.schemas.auth import MeOut, UpdateProfileIn, WsTicketOut
 from app.schemas.common import Message
 from app.services import auth as auth_service
+from app.services import entra
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=MeOut, status_code=201)
-def register(body: RegisterIn, request: Request, response: Response, db: DB):
-    ratelimit.hit("register", client_ip(request) or "?", limit=10, window_seconds=3600)
-    auth_service.register(db, email=body.email, password=body.password, full_name=body.full_name)
-    tokens = auth_service.login(
-        db,
-        email=body.email,
-        password=body.password,
-        user_agent=request.headers.get("user-agent"),
-        ip=client_ip(request),
+FLOW_COOKIE = "orbit_entra_flow"
+FLOW_PATH = "/api/v1/auth/entra"
+
+
+def _login_error(code: str) -> RedirectResponse:
+    """Callback failures are browser navigations, so send the user back to the sign-in page."""
+    resp = RedirectResponse(f"/login?{urlencode({'error': code})}", status_code=302)
+    resp.delete_cookie(FLOW_COOKIE, path=FLOW_PATH, domain=get_settings().cookie_domain)
+    return resp
+
+
+@router.get("/entra/login", include_in_schema=True, response_class=RedirectResponse, status_code=302)
+def entra_login(request: Request, next: str | None = Query(default=None, max_length=2048)):  # noqa: A002
+    """Start Microsoft Entra ID sign-in: redirect the browser to the tenant's authorize endpoint."""
+    s = get_settings()
+    try:
+        ratelimit.hit("entra-login", client_ip(request) or "?", limit=s.login_rate_limit)
+    except AppError as exc:
+        return _login_error(exc.code)
+    url, flow = entra.begin(next)
+    resp = RedirectResponse(url, status_code=302)
+    resp.set_cookie(
+        FLOW_COOKIE,
+        flow,
+        max_age=entra.FLOW_TTL_SECONDS,
+        httponly=True,
+        secure=s.cookie_secure,
+        samesite="lax",  # the callback is a top-level GET navigation from Microsoft, so Lax cookies are sent
+        path=FLOW_PATH,
+        domain=s.cookie_domain,
     )
-    set_auth_cookies(response, tokens.access_token, tokens.refresh_token)
-    return tokens.user
+    return resp
 
 
-@router.post("/login", response_model=MeOut)
-def login(body: LoginIn, request: Request, response: Response, db: DB):
-    settings = get_settings()
+@router.get("/entra/callback", include_in_schema=True, response_class=RedirectResponse, status_code=302)
+def entra_callback(
+    request: Request,
+    db: DB,
+    code: str | None = Query(default=None, max_length=4096),
+    state: str | None = Query(default=None, max_length=512),
+    error: str | None = Query(default=None, max_length=256),
+    error_description: str | None = Query(default=None, max_length=2048),
+):
+    """Microsoft redirects here. Verify the flow, redeem the code, validate the ID token, start a session."""
     ip = client_ip(request) or "?"
-    ratelimit.hit("login", f"{ip}:{body.email.lower()}", limit=settings.login_rate_limit)
-    ratelimit.hit("login-ip", ip, limit=settings.login_rate_limit * 5)
-    tokens = auth_service.login(
-        db, email=body.email, password=body.password, user_agent=request.headers.get("user-agent"), ip=ip
-    )
-    set_auth_cookies(response, tokens.access_token, tokens.refresh_token)
-    return tokens.user
+    if error:
+        # e.g. access_denied when the user cancels or isn't assigned to the app in Entra.
+        log.info("entra_sign_in_denied", error=error, description=(error_description or "")[:300])
+        return _login_error("entra_denied")
+    try:
+        ratelimit.hit("entra-callback", ip, limit=get_settings().login_rate_limit)
+        flow = entra.read_flow(request.cookies.get(FLOW_COOKIE), state)
+        if not code:
+            return _login_error("entra_denied")
+        identity = entra.validate_id_token(entra.redeem_code(code, flow["verifier"]), flow["nonce"])
+        user = auth_service.upsert_entra_user(db, identity)
+        tokens = auth_service.start_session(db, user, user_agent=request.headers.get("user-agent"), ip=ip)
+    except AppError as exc:
+        db.rollback()
+        return _login_error(exc.code)
+    log.info("entra_sign_in", user_id=str(user.id))
+    resp = RedirectResponse(entra.safe_next(flow.get("next")), status_code=302)
+    resp.delete_cookie(FLOW_COOKIE, path=FLOW_PATH, domain=get_settings().cookie_domain)
+    set_auth_cookies(resp, tokens.access_token, tokens.refresh_token)
+    return resp
 
 
 @router.post("/refresh", response_model=MeOut)
@@ -79,26 +117,9 @@ def me(user: CurrentUser):
 
 @router.patch("/me", response_model=MeOut)
 def update_me(body: UpdateProfileIn, user: CurrentUser):
-    if body.full_name is not None:
-        user.full_name = body.full_name.strip()
     if body.avatar_color is not None:
         user.avatar_color = body.avatar_color
     return user
-
-
-@router.post("/change-password", response_model=Message)
-def change_password(body: ChangePasswordIn, request: Request, response: Response, user: CurrentUser, db: DB):
-    ratelimit.hit("change-password", str(user.id), limit=5)
-    auth_service.change_password(db, user, body.current_password, body.new_password)
-    tokens = auth_service.login(
-        db,
-        email=user.email,
-        password=body.new_password,
-        user_agent=request.headers.get("user-agent"),
-        ip=client_ip(request),
-    )
-    set_auth_cookies(response, tokens.access_token, tokens.refresh_token)
-    return Message(message="Password changed; other sessions were signed out")
 
 
 @router.post("/ws-ticket", response_model=WsTicketOut)

@@ -1,5 +1,5 @@
 # Local / single-host deployment of Orbit. See docs/DEPLOYMENT.md.
-#   cp .env.example .env   # then set SECRET_KEY (and POSTGRES_PASSWORD)
+#   cp .env.example .env   # then set SECRET_KEY, POSTGRES_PASSWORD and the ENTRA_* values
 #   docker compose up --build
 name: orbit
 
@@ -39,6 +39,10 @@ services:
       DATABASE_URL: postgresql+psycopg://orbit:${POSTGRES_PASSWORD}@postgres:5432/orbit
       REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: '["${PUBLIC_WEB_URL:-http://localhost:3000}"]'
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:?Set ENTRA_TENANT_ID in .env (Entra directory ID)}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:?Set ENTRA_CLIENT_ID in .env (Entra application ID)}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:?Set ENTRA_CLIENT_SECRET in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       EXPOSE_DOCS: ${EXPOSE_DOCS:-false}
       AI_PROVIDER: ${AI_PROVIDER:-disabled}

@@ -42,25 +42,28 @@ access at every level and PostgreSQL row-level security as a second wall.
 
 **One command** (needs Docker Desktop): `./run-local.sh` on macOS/Linux, or
 `powershell -ExecutionPolicy Bypass -File run-local.ps1` on Windows. It generates `.env`,
-asks for an optional Groq API key, builds and starts everything on http://localhost:3000.
+asks for your Microsoft Entra app values and an optional Groq API key, builds and starts everything on http://localhost:3000.
 
 **Docker Compose (manual)**
 
 ```bash
-cp .env.example .env     # set SECRET_KEY and POSTGRES_PASSWORD
+cp .env.example .env     # set SECRET_KEY, POSTGRES_PASSWORD and ENTRA_* (see docs/DEPLOYMENT.md §3)
 docker compose up --build
 ```
 
-Then open http://localhost:3000, create an account and pick **Create sample project** in
+Sign-in is **Microsoft Entra ID only** (your organization's Microsoft 365 / Teams accounts); there are
+no Orbit passwords. Register the app in Entra first: [docs/DEPLOYMENT.md §3](docs/DEPLOYMENT.md).
+
+Then open http://localhost:3000, **Sign in with Microsoft** and pick **Create sample project** in
 onboarding for a realistic project with three completed sprints of history.
 
 **Local development** (PostgreSQL 16 + Redis running locally)
 
 ```bash
 cd backend
-cp .env.example .env                       # set SECRET_KEY, DATABASE_URL
+cp .env.example .env                       # set SECRET_KEY, DATABASE_URL, ENTRA_*
 uv sync && uv run alembic upgrade head
-SEED_PASSWORD='Choose-a-password-1' uv run python -m app.seed   # optional demo org with 5 users
+SEED_OWNER_EMAIL=you@yourcompany.com uv run python -m app.seed   # optional demo org you own
 uv run uvicorn app.main:app --reload --port 8000
 ```
 

@@ -1,5 +1,6 @@
 """Application configuration loaded from the environment (see .env.example)."""
 
+import re
 from functools import lru_cache
 from typing import Literal
 
@@ -11,6 +12,8 @@ AI_PRESETS: dict[str, tuple[str, str]] = {
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
     "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
 }
+
+_GUID = re.compile(r"[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
 
 
 class Settings(BaseSettings):
@@ -33,8 +36,17 @@ class Settings(BaseSettings):
     upload_dir: str = "./var/uploads"
     max_upload_bytes: int = 10 * 1024 * 1024
 
+    # Microsoft Entra ID (the only sign-in method). Single-tenant: only accounts in this directory.
+    entra_tenant_id: str = Field(default="", description="Directory (tenant) ID GUID. Required.")
+    entra_client_id: str = Field(default="", description="Application (client) ID GUID. Required.")
+    entra_client_secret: str = Field(default="", description="Client secret value. Required.")
+    entra_authority_host: str = "https://login.microsoftonline.com"
+    # Browser-facing origin of the web app; the OAuth redirect URI is built from it and must be
+    # registered in Entra as <public_web_url>/api/v1/auth/entra/callback.
+    public_web_url: str = "http://localhost:3000"
+
     rate_limit_enabled: bool = True
-    login_rate_limit: int = 10  # attempts per window per ip+email
+    login_rate_limit: int = 20  # sign-in attempts per window per ip
     rate_limit_window_seconds: int = 60
 
     ai_provider: Literal["disabled", "openai", "groq"] = "disabled"
@@ -54,9 +66,24 @@ class Settings(BaseSettings):
             raise ValueError("SECRET_KEY must be set (see .env.example)")
         if self.environment == "production" and len(self.secret_key) < 32:
             raise ValueError("SECRET_KEY must be at least 32 characters in production")
+        missing = [
+            name
+            for name in ("entra_tenant_id", "entra_client_id", "entra_client_secret")
+            if not getattr(self, name).strip()
+        ]
+        if missing:
+            raise ValueError(f"{', '.join(m.upper() for m in missing)} must be set (see .env.example)")
+        if not _GUID.fullmatch(self.entra_tenant_id.strip()):
+            # "common"/"organizations" would let any Microsoft tenant in; this app is single-tenant.
+            raise ValueError("ENTRA_TENANT_ID must be your directory (tenant) ID GUID")
+        self.public_web_url = self.public_web_url.rstrip("/")
         if self.ai_provider != "disabled" and not self.ai_api_key:
             raise ValueError(f"AI_API_KEY is required when AI_PROVIDER={self.ai_provider}")
         return self
+
+    @property
+    def entra_redirect_uri(self) -> str:
+        return f"{self.public_web_url}/api/v1/auth/entra/callback"
 
     @property
     def ai_endpoint(self) -> tuple[str, str]:
