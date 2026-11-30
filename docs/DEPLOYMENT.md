@@ -90,7 +90,7 @@ on Render; Vercel hosts only the Next.js app and forwards `/api/*` to Render (sa
 Render-generated `DEMO_ACCESS_CODE` (taskforge-api → Environment). The login page asks for that code and
 then lets you pick any demo user; the demo data is loaded automatically on first start. Anyone with the
 code can act as any user, so share it carefully. To switch to Microsoft sign-in: set the `ENTRA_*`
-values, delete `DEV_LOGIN` and `DEMO_ACCESS_CODE`, and remove `dockerCommand` from `render.yaml`.
+values, delete `DEV_LOGIN`, `DEMO_ACCESS_CODE` and `SEED_ON_START`.
 
 Free-plan limits: the API sleeps after 15 minutes idle (first request then takes ~1 minute), the free
 database expires after 30 days, and the free service has no disk, so attachments are lost on restart.
