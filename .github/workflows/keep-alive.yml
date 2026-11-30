@@ -1,0 +1,31 @@
+name: Keep API awake
+
+# Render's free plan puts the API to sleep after 15 minutes without traffic, and waking it takes about
+# a minute. Pinging the health endpoint regularly keeps it awake. GitHub may start scheduled runs a few
+# minutes late, so the interval is well under 15 minutes. Delete this workflow after moving the API to
+# a paid Render plan (it never sleeps there).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping API health endpoint
+        env:
+          HEALTH_URL: https://taskforge-api-gunx.onrender.com/api/health
+        run: |
+          # A sleeping instance can take ~1 minute to answer, so allow a long timeout and a few retries.
+          curl --fail --silent --show-error --max-time 120 \
+            --retry 3 --retry-delay 10 --retry-all-errors \
+            "$HEALTH_URL"
+          echo
