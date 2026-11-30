@@ -2,7 +2,8 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type UseQueryResult, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/misc";
@@ -117,9 +118,39 @@ function DevLogin({ next, codeRequired }: { next: string; codeRequired: boolean 
   );
 }
 
+function ServerStatus({ methods }: { methods: UseQueryResult<Methods> }) {
+  if (methods.isError) {
+    return (
+      <div role="alert" className="grid gap-3 rounded-lg border p-4 text-sm">
+        <p className="text-destructive">Couldn’t reach the server. It may be down or still starting.</p>
+        <Button type="button" variant="secondary" onClick={() => methods.refetch()} loading={methods.isFetching}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
+  const waking = methods.failureCount > 0;
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-lg border p-4 text-sm text-muted-foreground">
+      <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />
+      <span>
+        {waking
+          ? "Server is waking up… this can take up to a minute. The page will continue on its own."
+          : "Connecting to the server…"}
+      </span>
+    </div>
+  );
+}
+
 function SignIn() {
   const params = useSearchParams();
-  const methods = useQuery({ queryKey: ["auth-methods"], queryFn: () => get<Methods>("/auth/methods") });
+  const methods = useQuery({
+    queryKey: ["auth-methods"],
+    queryFn: () => get<Methods>("/auth/methods"),
+    // A sleeping (free-tier) API takes up to ~1 minute to wake; keep retrying for ~2 minutes.
+    retry: 24,
+    retryDelay: 5000,
+  });
   const code = params.get("error");
   const error = code ? (ERRORS[code] ?? FALLBACK) : null;
   const n = params.get("next");
@@ -138,6 +169,7 @@ function SignIn() {
             {error}
           </p>
         )}
+        {!methods.data && <ServerStatus methods={methods} />}
         {entra && (
           // Plain link, not client routing: the API redirects to Microsoft and back, then sets the session cookies.
           <a
