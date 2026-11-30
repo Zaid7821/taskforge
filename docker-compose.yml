@@ -1,4 +1,4 @@
-# Local / single-host deployment of Orbit. See docs/DEPLOYMENT.md.
+# Local / single-host deployment of aionos. See docs/DEPLOYMENT.md.
 #   cp .env.example .env   # then set SECRET_KEY, POSTGRES_PASSWORD and the ENTRA_* values
 #   docker compose up --build
 name: orbit

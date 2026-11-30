@@ -38,7 +38,7 @@ export function NotificationItem({ n, onOpen }: { n: Notification; onOpen?: () =
       }}
       className={cn("flex gap-3 rounded-md px-3 py-2.5 hover:bg-accent", !n.read_at && "bg-primary/5")}
     >
-      <Avatar name={n.actor?.full_name ?? "Orbit"} color={n.actor?.avatar_color} size={28} />
+      <Avatar name={n.actor?.full_name ?? "aionos"} color={n.actor?.avatar_color} size={28} />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm leading-snug", !n.read_at && "font-medium")}>{n.title}</p>
         {n.body && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{n.body}</p>}

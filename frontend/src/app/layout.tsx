@@ -5,7 +5,7 @@ import { Providers } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Orbit", template: "%s · Orbit" },
+  title: { default: "aionos", template: "%s · aionos" },
   description: "AI-native project management for teams that ship.",
 };
 

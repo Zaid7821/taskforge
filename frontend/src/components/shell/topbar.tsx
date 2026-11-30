@@ -130,7 +130,7 @@ export function Topbar() {
       <Button variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setCommandOpen(true)} aria-label="Search">
         <Search />
       </Button>
-      <Tooltip content="Ask Orbit AI (Shift+A)">
+      <Tooltip content="Ask aionos AI (Shift+A)">
         <Button variant="ghost" size="icon-sm" onClick={() => setAiOpen(true)} aria-label="Open AI assistant">
           <Sparkles className="text-primary" />
         </Button>

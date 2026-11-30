@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     environment: Literal["development", "test", "production"] = "development"
-    app_name: str = "Orbit"
+    app_name: str = "aionos"
     secret_key: str = Field(default="", description="HMAC key for JWTs. Required.")
     database_url: str = "postgresql+psycopg://orbit:orbit@localhost:5432/orbit"
     redis_url: str | None = "redis://localhost:6379/0"

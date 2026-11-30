@@ -10,12 +10,12 @@ import { errorMessage, get, post } from "@/lib/api";
 
 /** Error codes the backend puts in /login?error=… when Microsoft sign-in fails. */
 const ERRORS: Record<string, string> = {
-  entra_denied: "Sign-in was cancelled, or your account doesn’t have access to Orbit. Ask your administrator if this keeps happening.",
+  entra_denied: "Sign-in was cancelled, or your account doesn’t have access to aionos. Ask your administrator if this keeps happening.",
   entra_wrong_tenant: "That Microsoft account isn’t part of your organization. Sign in with your work account.",
   entra_account_conflict: "Your email is already linked to a different Microsoft account. Ask your administrator.",
   entra_no_email: "Your Microsoft account has no email address. Ask your administrator.",
   entra_not_configured: "Microsoft sign-in isn’t configured on this server yet.",
-  account_inactive: "Your Orbit account has been deactivated.",
+  account_inactive: "Your aionos account has been deactivated.",
   rate_limited: "Too many sign-in attempts. Wait a minute and try again.",
 };
 const FALLBACK = "Microsoft sign-in didn’t complete. Please try again.";
@@ -128,7 +128,7 @@ function SignIn() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Welcome to Orbit</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Welcome to aionos</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         {entra || !methods.data ? "Sign in with your work Microsoft account." : "Sign in to explore the demo workspace."}
       </p>

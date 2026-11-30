@@ -1,4 +1,4 @@
-# Orbit
+# aionos
 
 AI-native project management for software teams: issues, Kanban boards, Scrum backlogs and
 sprints, configurable workflows enforced by the server, real-time collaboration, analytics
@@ -52,7 +52,7 @@ docker compose up --build
 ```
 
 Sign-in is **Microsoft Entra ID only** (your organization's Microsoft 365 / Teams accounts); there are
-no Orbit passwords. Register the app in Entra first: [docs/DEPLOYMENT.md §3](docs/DEPLOYMENT.md).
+no aionos passwords. Register the app in Entra first: [docs/DEPLOYMENT.md §3](docs/DEPLOYMENT.md).
 
 Then open http://localhost:3000, **Sign in with Microsoft** and pick **Create sample project** in
 onboarding for a realistic project with three completed sprints of history.

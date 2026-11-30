@@ -72,7 +72,7 @@ export function AIAssistantPanel() {
         <D.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l bg-popover shadow-2xl outline-none data-[state=open]:animate-in" aria-describedby={undefined}>
           <header className="flex items-center gap-2 border-b px-4 py-3">
             <Sparkles className="size-4 text-primary" />
-            <D.Title className="text-sm font-semibold">Orbit AI</D.Title>
+            <D.Title className="text-sm font-semibold">aionos AI</D.Title>
             <select value={projectId ?? ""} onChange={(e) => { setPicked(e.target.value); setProposal(null); setInsight(null); }}
               className="ml-auto h-7 max-w-44 rounded-md border bg-card px-2 text-xs" aria-label="Project">
               {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

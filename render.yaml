@@ -1,4 +1,4 @@
-# Render Blueprint for the Orbit / TaskForge backend (FastAPI + PostgreSQL + Redis).
+# Render Blueprint for the aionos / TaskForge backend (FastAPI + PostgreSQL + Redis).
 # The Next.js frontend is deployed separately on Vercel (root directory: frontend).
 #
 # Render dashboard → New → Blueprint → pick this repo. You are asked for the `sync: false` values.

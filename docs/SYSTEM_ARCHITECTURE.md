@@ -115,7 +115,7 @@ start/complete, deletes issues.
   `/api/v1/auth/entra`. `GET /api/v1/auth/entra/callback` checks `state`, redeems the code with the
   client secret + verifier, and validates the ID token (RS256 via the tenant JWKS, `iss`, `aud`, `tid`,
   `exp`, `nonce`). Users are keyed by the Entra `oid` (`users.entra_object_id`); name and email are
-  refreshed on each sign-in. There are no Orbit passwords. On success Orbit issues its own session below.
+  refreshed on each sign-in. There are no aionos passwords. On success aionos issues its own session below.
 * **Access token**: JWT (HS256, 15 min), claims `sub`, `iat`, `exp`, `jti`, `type`.
   Stored in an `HttpOnly; Secure; SameSite=Lax` cookie.
 * **Refresh token**: opaque 256-bit random value, only its SHA-256 stored
@@ -243,7 +243,7 @@ UI ──▶ /api/v1/ai/* ──▶ AIService ──▶ ContextBuilder (permissi
 * **Read-only analyses** (sprint summary, overdue detection, health explanation,
   prioritisation, retrospective, discussion summary) build their facts with
   deterministic SQL in `analytics.py`. When an LLM is configured it writes the
-  narrative from those facts; without one, Orbit returns the deterministic
+  narrative from those facts; without one, aionos returns the deterministic
   report, labelled as such. Numbers always come from the database, never the model.
 * **Generative actions** (natural language → tasks, epic breakdown, acceptance
   criteria) require a configured provider. Output is validated against Pydantic

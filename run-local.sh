@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Orbit one-command local launcher (macOS / Linux). Requires Docker Desktop (or Docker Engine + Compose).
+# aionos one-command local launcher (macOS / Linux). Requires Docker Desktop (or Docker Engine + Compose).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -24,13 +24,13 @@ if [ ! -f .env ]; then
   echo "Created .env (secrets generated locally; keep this file private)."
 fi
 
-echo "Building and starting Orbit… first run takes a few minutes."
+echo "Building and starting aionos… first run takes a few minutes."
 docker compose up --build -d
 echo
 echo "Waiting for the web app…"
 for _ in $(seq 1 90); do
   if curl -fs http://localhost:3000/login >/dev/null 2>&1; then
-    echo "Orbit is running → http://localhost:3000"
+    echo "aionos is running → http://localhost:3000"
     echo "Sign in with Microsoft, then choose 'Create sample project' in onboarding."
     echo "Logs: docker compose logs -f    Stop: docker compose down"
     exit 0

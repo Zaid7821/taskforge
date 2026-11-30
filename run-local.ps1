@@ -1,4 +1,4 @@
-# Orbit one-command local launcher (Windows PowerShell). Requires Docker Desktop.
+# aionos one-command local launcher (Windows PowerShell). Requires Docker Desktop.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -30,10 +30,10 @@ if (-not (Test-Path .env)) {
   Write-Host "Created .env (secrets generated locally; keep this file private)."
 }
 
-Write-Host "Building and starting Orbit... first run takes a few minutes."
+Write-Host "Building and starting aionos... first run takes a few minutes."
 docker compose up --build -d
 for ($i = 0; $i -lt 90; $i++) {
   try { Invoke-WebRequest -UseBasicParsing http://localhost:3000/login | Out-Null
-        Write-Host "Orbit is running -> http://localhost:3000"; Write-Host "Stop with: docker compose down"; exit 0 } catch { Start-Sleep 2 }
+        Write-Host "aionos is running -> http://localhost:3000"; Write-Host "Stop with: docker compose down"; exit 0 } catch { Start-Sleep 2 }
 }
 Write-Host "Still starting. Check: docker compose ps ; docker compose logs api web"

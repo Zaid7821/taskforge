@@ -23,7 +23,7 @@ onboarding. Compose refuses to start without `SECRET_KEY`, `POSTGRES_PASSWORD` a
 Building behind a TLS-intercepting corporate proxy: set `BUILD_CA_FILE=/path/to/ca.pem` in
 `.env`; it is passed to the builds as a BuildKit secret (never baked into an image layer).
 
-> **Verification note:** in the environment where Orbit was built, image builds could not be
+> **Verification note:** in the environment where aionos was built, image builds could not be
 > executed (the sandbox's network policy does not let build containers reach package
 > registries). The Compose file and both Dockerfiles were validated with
 > `docker compose config` and `docker build --check` (no warnings), base images were pulled,
@@ -34,11 +34,11 @@ Building behind a TLS-intercepting corporate proxy: set `BUILD_CA_FILE=/path/to/
 
 ## 3. Microsoft Entra ID sign-in (required)
 
-Orbit has no passwords: everyone signs in with their Microsoft work account (the same one used for
+aionos has no passwords: everyone signs in with their Microsoft work account (the same one used for
 Teams / Microsoft 365). Only accounts in **your** directory can sign in (single-tenant).
 
 1. **Entra admin center → Identity → Applications → App registrations → New registration.**
-   * Name: `Orbit`. Supported account types: **Accounts in this organizational directory only**.
+   * Name: `aionos`. Supported account types: **Accounts in this organizational directory only**.
    * Redirect URI: platform **Web**, value `<PUBLIC_WEB_URL>/api/v1/auth/entra/callback`, e.g.
      `http://localhost:3000/api/v1/auth/entra/callback` locally and
      `https://orbit.yourcompany.com/api/v1/auth/entra/callback` in production (add both if needed).
@@ -47,23 +47,23 @@ Teams / Microsoft 365). Only accounts in **your** directory can sign in (single-
 3. **Certificates & secrets → New client secret.** Copy the secret's **Value** (not its ID) →
    `ENTRA_CLIENT_SECRET`. Note its expiry date; sign-in fails with `invalid_client` in the API logs
    once it expires, so rotate it before then.
-4. No API permissions are needed beyond the default `User.Read`; Orbit only requests `openid profile email`.
+4. No API permissions are needed beyond the default `User.Read`; aionos only requests `openid profile email`.
 5. Optional, recommended: to allow only specific people or groups, open **Enterprise applications →
-   Orbit → Properties**, set **Assignment required?** to **Yes**, then add users/groups under
-   **Users and groups**. Unassigned users are turned away by Microsoft before reaching Orbit.
+   aionos → Properties**, set **Assignment required?** to **Yes**, then add users/groups under
+   **Users and groups**. Unassigned users are turned away by Microsoft before reaching aionos.
 6. Set `PUBLIC_WEB_URL` to the exact browser origin (scheme + host + port). In production also set
    `COOKIE_SECURE=true` (HTTPS).
 
 How accounts work:
 
-* The first sign-in creates the Orbit user from the token (`oid`, name, `email` or UPN). After that the
+* The first sign-in creates the aionos user from the token (`oid`, name, `email` or UPN). After that the
   user is matched by their Entra **object ID**, and name/email are refreshed from Entra on every sign-in.
 * Users that existed before Entra was enabled are linked automatically on their first Microsoft sign-in
   when the email matches.
 * New users land on onboarding (create an organization) or accept an invitation sent to their work email.
 * Disabling a user in Entra blocks their next Microsoft sign-in, but a browser that is already signed in
-  keeps its Orbit session (refreshed every 15 minutes, up to 14 days). To cut access immediately, also set
-  `is_active = false` on the user in Orbit; their next refresh then fails.
+  keeps its aionos session (refreshed every 15 minutes, up to 14 days). To cut access immediately, also set
+  `is_active = false` on the user in aionos; their next refresh then fails.
 
 ## Hosted deployment: Render (backend) + Vercel (frontend)
 
@@ -107,7 +107,7 @@ and `frontend/.env.example`.
 | `SECRET_KEY` | — (required) | ≥ 32 random chars; rotating it signs everyone out |
 | `DATABASE_URL` | — | Use a dedicated DB role that **owns** the schema (RLS uses `FORCE`) |
 | `ENTRA_TENANT_ID` | — (required) | Directory (tenant) ID GUID; `common`/`organizations` are rejected |
-| `ENTRA_CLIENT_ID` | — (required) | Application (client) ID of the Orbit app registration |
+| `ENTRA_CLIENT_ID` | — (required) | Application (client) ID of the aionos app registration |
 | `ENTRA_CLIENT_SECRET` | — (required) | Client secret **value**; keep in a secret manager and rotate before expiry |
 | `PUBLIC_WEB_URL` | `http://localhost:3000` | Exact browser origin; redirect URI = `<PUBLIC_WEB_URL>/api/v1/auth/entra/callback` |
 | `REDIS_URL` | `redis://localhost:6379/0` | Required for >1 API replica (rate limits + WebSocket fan-out) |

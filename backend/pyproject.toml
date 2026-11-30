@@ -1,7 +1,7 @@
 [project]
 name = "orbit-backend"
 version = "0.1.0"
-description = "Orbit project management platform API"
+description = "aionos project management platform API"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.165,<1",

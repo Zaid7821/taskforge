@@ -13,14 +13,14 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
       <div className="flex flex-col px-6 py-8 sm:px-12">
         <Logo />
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
-        <p className="text-xs text-muted-foreground">© Orbit. Built for teams that ship.</p>
+        <p className="text-xs text-muted-foreground">© aionos. Built for teams that ship.</p>
       </div>
       <div className="relative hidden overflow-hidden border-l bg-sidebar lg:block">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,color-mix(in_oklch,var(--primary)_18%,transparent),transparent_60%)]" />
         <div className="relative flex h-full flex-col justify-center px-14">
           <h2 className="max-w-md text-3xl font-semibold tracking-tight">Plan less. Ship more.</h2>
           <p className="mt-3 max-w-md text-muted-foreground">
-            Orbit combines the depth of an enterprise tracker with the speed of a keyboard-first tool.
+            aionos combines the depth of an enterprise tracker with the speed of a keyboard-first tool.
           </p>
           <ul className="mt-8 space-y-3">
             {points.map((p) => (

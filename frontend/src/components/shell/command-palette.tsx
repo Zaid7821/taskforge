@@ -88,7 +88,7 @@ export function CommandPalette() {
               <Command.Group heading="Actions" className="text-xs text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5">
                 {[
                   ["Create issue", () => openQuickCreate(), Plus],
-                  ["Ask Orbit AI", () => setAiOpen(true), Sparkles],
+                  ["Ask aionos AI", () => setAiOpen(true), Sparkles],
                   ["New project", () => router.push(`${base}/projects?new=1`), FolderKanban],
                   ["Switch to dark theme", () => setTheme("dark"), Settings],
                   ["Switch to light theme", () => setTheme("light"), Settings],

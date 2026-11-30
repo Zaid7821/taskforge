@@ -1,14 +1,13 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-export function Logo({ className, withText = true }: { className?: string; withText?: boolean }) {
+/** aionos wordmark. Two raster variants so the navy lettering stays readable on the dark theme. */
+export function Logo({ className, height = 22 }: { className?: string; height?: number }) {
+  const width = Math.round((159 / 44) * height);
   return (
-    <span className={cn("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
-      <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
-        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-        <path d="M12 2a10 10 0 0 1 10 10" fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinecap="round" />
-        <circle cx="12" cy="12" r="3.5" fill="var(--primary)" />
-      </svg>
-      {withText && <span>Orbit</span>}
+    <span className={cn("inline-flex items-center", className)}>
+      <Image src="/aionos-logo.png" alt="aionos" width={width} height={height} priority className="dark:hidden" />
+      <Image src="/aionos-logo-dark.png" alt="aionos" width={width} height={height} priority className="hidden dark:block" />
     </span>
   );
 }

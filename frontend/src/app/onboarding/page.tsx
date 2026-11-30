@@ -133,7 +133,7 @@ export default function OnboardingPage() {
               <div>
                 <h1 className="text-xl font-semibold">Invite your team</h1>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Orbit generates a secure, single-use invite link for each person. Share it with them directly.
+                  aionos generates a secure, single-use invite link for each person. Share it with them directly.
                 </p>
               </div>
               {links.length === 0 ? (

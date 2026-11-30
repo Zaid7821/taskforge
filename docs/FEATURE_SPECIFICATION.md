@@ -1,6 +1,6 @@
 # Feature Specification
 
-Product name: **Orbit**. Status legend: ✅ implemented and covered by tests or browser verification · 🟡 partial · ⏳ planned.
+Product name: **aionos**. Status legend: ✅ implemented and covered by tests or browser verification · 🟡 partial · ⏳ planned.
 (Status column reflects the end of Phase 8.)
 
 ## A. Organizations and workspaces

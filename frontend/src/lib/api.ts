@@ -1,5 +1,5 @@
 /**
- * Thin fetch wrapper for the Orbit API.
+ * Thin fetch wrapper for the aionos API.
  * - Same-origin (/api is rewritten to FastAPI by Next.js), cookies are first-party.
  * - Sends the double-submit CSRF token on unsafe methods.
  * - On 401, performs one refresh-token rotation and retries the request once.

@@ -42,7 +42,7 @@ to be extracted.
   as known to the author before this session. *Not verified here*; versions may
   have changed.
 - **[A] Assumption** — inference about how something probably works.
-- **[D] Design decision** — what Orbit will do, regardless of the references.
+- **[D] Design decision** — what aionos will do, regardless of the references.
 
 Frontend observations would never establish backend implementation, and none is
 claimed here.
@@ -57,7 +57,7 @@ claimed here.
   Board, Timeline, Reports, Project settings). More configuration surface.
 - [PK] ClickUp: deep hierarchy Workspace → Space → Folder → List → Task, with many
   "views" (List, Board, Calendar, Gantt) of the same list.
-- [D] Orbit uses a **flat, shallow hierarchy**: Organization → Workspace → Project →
+- [D] aionos uses a **flat, shallow hierarchy**: Organization → Workspace → Project →
   Issue. A fixed left sidebar (workspace selector, Home, My Work, Inbox, Projects,
   Teams, Issues, Goals, Reports, Settings) and a top bar (breadcrumbs, search,
   quick-create, notifications, profile). Each project has tabs: Overview, Board,
@@ -68,17 +68,17 @@ claimed here.
   issue types; project key (e.g. `PROJ`) is chosen at creation and prefixes keys.
 - [PK] Linear projects are cross-team containers with lead, target date, status
   updates and health (on track / at risk / off track).
-- [D] Orbit: create dialog with name, key (auto-suggested, editable, uppercase 2–10
+- [D] aionos: create dialog with name, key (auto-suggested, editable, uppercase 2–10
   chars), template (Scrum or Kanban), lead, dates, description. Template seeds a
   default workflow and issue types. Health is set by the lead with an update note,
-  and Orbit also computes a suggested health from data.
+  and aionos also computes a suggested health from data.
 
 ### 3.3 Issue creation and editing
 - [PK] Linear: a lightweight modal (title, description, status, priority, assignee,
   labels, project, cycle) that can stay open for "create more". Inline editing of
   properties from a side panel.
 - [PK] Jira: issue type is chosen first; required fields vary by type.
-- [D] Orbit: quick-create modal reachable from the top bar, the `C` shortcut and
+- [D] aionos: quick-create modal reachable from the top bar, the `C` shortcut and
   each board column. Every property is editable inline on the issue page.
   Keys are `PROJECTKEY-N`, monotonically increasing per project and never reused.
 
@@ -86,7 +86,7 @@ claimed here.
 - [PK] Columns map to statuses; Jira lets several statuses share a column and set
   min/max WIP limits (column highlights when exceeded). Cards show key, summary,
   type icon, priority, assignee avatar, points.
-- [D] Orbit: one column per status (ordered by workflow position), drag-and-drop
+- [D] aionos: one column per status (ordered by workflow position), drag-and-drop
   between and within columns, optimistic UI with server-side transition validation
   (illegal moves snap back with a message). Per-column WIP limit, shown as `n / max`
   and highlighted when exceeded (soft limit, Jira-style). Filters: assignee, type,
@@ -99,20 +99,20 @@ claimed here.
   Only one active sprint per board by default.
 - [PK] Linear cycles are automatic and time-boxed, with auto-rollover of unfinished
   issues.
-- [D] Orbit follows the Jira model (explicit planning) with one active sprint per
+- [D] aionos follows the Jira model (explicit planning) with one active sprint per
   project, and on completion offers "move to backlog" or "move to next planned sprint".
   Commitment (points at start) is snapshotted so velocity is honest.
 
 ### 3.6 Backlog
 - [PK] Jira backlog is a ranked list; ranking is drag-to-reorder.
-- [D] Orbit: ranked backlog using a sortable `rank` key (fractional string ranking
+- [D] aionos: ranked backlog using a sortable `rank` key (fractional string ranking
   avoids renumbering), with sprint sections above it and inline point estimation.
 
 ### 3.7 Filters and search
 - [PK] Jira has a basic filter UI plus JQL (`project = X AND status != Done ORDER BY
   priority DESC`); saved filters can be shared.
 - [PK] Linear uses composable filter chips (field / operator / value).
-- [D] Orbit models filters as a **structured AST** (`{ "and": [ {field, op, value} ] }`)
+- [D] aionos models filters as a **structured AST** (`{ "and": [ {field, op, value} ] }`)
   validated server-side against a field whitelist. The same AST is the target for a
   future query-language parser, so the UI chips and a text language compile to one
   representation.
@@ -120,14 +120,14 @@ claimed here.
 ### 3.8 Issue detail and activity history
 - [PK] Both show a main column (title, description, sub-issues, comments/activity)
   and a property side panel. Activity merges comments and field changes.
-- [D] Orbit: same layout. Activity is a typed, append-only `issue_activity` log
+- [D] aionos: same layout. Activity is a typed, append-only `issue_activity` log
   (field, old, new, actor, `via_ai` flag), merged with comments in one timeline.
 
 ### 3.9 Dashboards and reporting
 - [PK] Jira: sprint report, burndown (remaining points per day vs. ideal), velocity
   (committed vs. completed per sprint), cumulative flow, configurable dashboards.
 - [PK] Linear: project progress graph and cycle burn-up.
-- [D] Orbit: project overview (progress, health, distribution), sprint burndown,
+- [D] aionos: project overview (progress, health, distribution), sprint burndown,
   velocity, issue distribution by status/type/priority, team workload, completed
   vs. pending trend. Every chart is computed from database rows (activity history
   is the source for time series).
@@ -135,7 +135,7 @@ claimed here.
 ### 3.10 Onboarding
 - [PK] Linear and ClickUp guide new users through creating a workspace, inviting
   teammates and creating a first project, and pre-populate examples.
-- [D] Orbit: register → create organization (+ default workspace) → optional
+- [D] aionos: register → create organization (+ default workspace) → optional
   "load sample project" (a real, editable project created through the same service
   layer, not a mock) → invite teammates.
 

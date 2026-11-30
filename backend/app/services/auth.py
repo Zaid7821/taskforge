@@ -63,7 +63,7 @@ def upsert_entra_user(db: Session, identity: EntraIdentity) -> User:
     elif by_email is not None and by_email.id != user.id:
         raise conflict
     if not user.is_active:
-        raise Unauthorized("Your Orbit account is deactivated", code="account_inactive")
+        raise Unauthorized("Your aionos account is deactivated", code="account_inactive")
     user.email = identity.email
     user.full_name = identity.full_name
     user.last_login_at = datetime.now(UTC)
