@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Any OpenAI-compatible Chat Completions API works; these are convenience presets.
 AI_PRESETS: dict[str, tuple[str, str]] = {
     "openai": ("https://api.openai.com/v1", "gpt-4o-mini"),
-    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+    "groq": ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
 }
 
 _GUID = re.compile(r"[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # Browser-facing origin of the web app; the OAuth redirect URI is built from it and must be
     # registered in Entra as <public_web_url>/api/v1/auth/entra/callback.
     public_web_url: str = "http://localhost:3000"
+    # Development only: sign in as any existing user without Microsoft (for local testing with demo data).
+    # Refused when ENVIRONMENT=production. Entra values may be left empty while this is on.
+    dev_login: bool = False
 
     rate_limit_enabled: bool = True
     login_rate_limit: int = 20  # sign-in attempts per window per ip
@@ -66,20 +69,26 @@ class Settings(BaseSettings):
             raise ValueError("SECRET_KEY must be set (see .env.example)")
         if self.environment == "production" and len(self.secret_key) < 32:
             raise ValueError("SECRET_KEY must be at least 32 characters in production")
+        if self.dev_login and self.environment == "production":
+            raise ValueError("DEV_LOGIN must not be enabled in production")
         missing = [
             name
             for name in ("entra_tenant_id", "entra_client_id", "entra_client_secret")
             if not getattr(self, name).strip()
         ]
-        if missing:
+        if missing and not self.dev_login:
             raise ValueError(f"{', '.join(m.upper() for m in missing)} must be set (see .env.example)")
-        if not _GUID.fullmatch(self.entra_tenant_id.strip()):
+        if self.entra_configured and not _GUID.fullmatch(self.entra_tenant_id.strip()):
             # "common"/"organizations" would let any Microsoft tenant in; this app is single-tenant.
             raise ValueError("ENTRA_TENANT_ID must be your directory (tenant) ID GUID")
         self.public_web_url = self.public_web_url.rstrip("/")
         if self.ai_provider != "disabled" and not self.ai_api_key:
             raise ValueError(f"AI_API_KEY is required when AI_PROVIDER={self.ai_provider}")
         return self
+
+    @property
+    def entra_configured(self) -> bool:
+        return all(v.strip() for v in (self.entra_tenant_id, self.entra_client_id, self.entra_client_secret))
 
     @property
     def entra_redirect_uri(self) -> str:

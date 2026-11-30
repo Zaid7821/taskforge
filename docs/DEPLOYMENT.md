@@ -85,7 +85,7 @@ and `frontend/.env.example`.
 | `MAX_UPLOAD_BYTES` | 10 MiB | Match your proxy's body limit |
 | `UPLOAD_DIR` | `./var/uploads` | Mount a persistent volume (Compose: `uploads`) |
 | `AI_PROVIDER` | `disabled` | `groq` or `openai` to enable generation |
-| `AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL` | per provider (groq → `llama-3.3-70b-versatile`) | Any OpenAI-compatible Chat Completions endpoint (Groq, OpenAI, gateways, vLLM, Ollama `/v1`) |
+| `AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL` | per provider (groq → `openai/gpt-oss-120b`) | Any OpenAI-compatible Chat Completions endpoint (Groq, OpenAI, gateways, vLLM, Ollama `/v1`) |
 | `AI_RATE_LIMIT_PER_MINUTE` | 20 | Per-user cap on LLM calls |
 | `BACKEND_URL` (web build arg) | `http://api:8000` | Internal URL of the API, resolved at build time |
 | `NEXT_PUBLIC_WS_URL` (web build arg) | `ws://localhost:8000` | Public `wss://` URL of the API's WebSocket |

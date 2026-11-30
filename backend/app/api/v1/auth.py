@@ -14,11 +14,11 @@ from app.api.deps import (
 )
 from app.core import ratelimit
 from app.core.config import get_settings
-from app.core.errors import AppError
+from app.core.errors import AppError, NotFound, Unauthorized
 from app.core.logging import log
 from app.core.security import create_token
-from app.models import Organization, OrganizationMember
-from app.schemas.auth import MeOut, UpdateProfileIn, WsTicketOut
+from app.models import Organization, OrganizationMember, User
+from app.schemas.auth import DevLoginIn, MeOut, UpdateProfileIn, WsTicketOut
 from app.schemas.common import Message
 from app.services import auth as auth_service
 from app.services import entra
@@ -37,10 +37,45 @@ def _login_error(code: str) -> RedirectResponse:
     return resp
 
 
+@router.get("/methods")
+def sign_in_methods():
+    """Which sign-in options the login page should offer."""
+    s = get_settings()
+    return {"entra": s.entra_configured, "dev_login": s.dev_login}
+
+
+def _require_dev_login() -> None:
+    if not get_settings().dev_login:
+        raise NotFound("Not found")
+
+
+@router.get("/dev/users")
+def dev_users(db: DB):
+    """DEV_LOGIN only: the users you can sign in as."""
+    _require_dev_login()
+    rows = db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.full_name).limit(100)).all()
+    return [{"email": u.email, "full_name": u.full_name, "avatar_color": u.avatar_color} for u in rows]
+
+
+@router.post("/dev/login", response_model=MeOut)
+def dev_login(body: DevLoginIn, request: Request, response: Response, db: DB):
+    """DEV_LOGIN only: sign in as an existing user without Microsoft. Never enabled in production."""
+    _require_dev_login()
+    user = auth_service.get_user_by_email(db, body.email)
+    if user is None or not user.is_active:
+        raise Unauthorized("No active user with that email", code="invalid_credentials")
+    tokens = auth_service.start_session(db, user, user_agent=request.headers.get("user-agent"), ip=client_ip(request))
+    log.warning("dev_login_used", user_id=str(user.id))
+    set_auth_cookies(response, tokens.access_token, tokens.refresh_token)
+    return tokens.user
+
+
 @router.get("/entra/login", include_in_schema=True, response_class=RedirectResponse, status_code=302)
 def entra_login(request: Request, next: str | None = Query(default=None, max_length=2048)):  # noqa: A002
     """Start Microsoft Entra ID sign-in: redirect the browser to the tenant's authorize endpoint."""
     s = get_settings()
+    if not s.entra_configured:
+        return _login_error("entra_not_configured")
     try:
         ratelimit.hit("entra-login", client_ip(request) or "?", limit=s.login_rate_limit)
     except AppError as exc:
@@ -71,6 +106,8 @@ def entra_callback(
 ):
     """Microsoft redirects here. Verify the flow, redeem the code, validate the ID token, start a session."""
     ip = client_ip(request) or "?"
+    if not get_settings().entra_configured:
+        return _login_error("entra_not_configured")
     if error:
         # e.g. access_denied when the user cancels or isn't assigned to the app in Entra.
         log.info("entra_sign_in_denied", error=error, description=(error_description or "")[:300])

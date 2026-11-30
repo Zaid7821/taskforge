@@ -3,8 +3,9 @@
     SEED_OWNER_EMAIL=you@yourcompany.com uv run python -m app.seed
 
 SEED_OWNER_EMAIL is your Microsoft Entra sign-in email: you become the owner of the demo organization and
-your account is linked the first time you sign in with Microsoft. The other demo people cannot sign in;
-they exist so boards, assignments and reports have data. Refuses to run when ENVIRONMENT=production.
+your account is linked the first time you sign in with Microsoft. Without it the owner is the demo user
+priya@orbit.dev. With DEV_LOGIN=true every demo user can be signed in as from the login page.
+Refuses to run when ENVIRONMENT=production.
 """
 
 import os
@@ -22,6 +23,7 @@ from app.services.auth import get_user_by_email, normalize_email
 from app.services.sample_data import create_sample_project
 from app.services.text import avatar_color_for
 
+DEFAULT_OWNER = ("Priya Sharma", "priya@orbit.dev")
 PEOPLE = [
     ("Alex Kim", "alex@orbit.dev"),
     ("Sam Okafor", "sam@orbit.dev"),
@@ -34,9 +36,9 @@ def main() -> int:
     if get_settings().environment == "production":
         print("Refusing to seed demo users in production.", file=sys.stderr)
         return 1
-    owner_email = normalize_email(os.environ.get("SEED_OWNER_EMAIL", ""))
+    owner_email = normalize_email(os.environ.get("SEED_OWNER_EMAIL") or DEFAULT_OWNER[1])
     if "@" not in owner_email:
-        print("Set SEED_OWNER_EMAIL to the email you sign in to Microsoft with.", file=sys.stderr)
+        print("SEED_OWNER_EMAIL must be an email address.", file=sys.stderr)
         return 1
     with get_sessionmaker()() as db, db.begin():
         if db.scalar(select(User.id).where(User.email == PEOPLE[0][1])):
@@ -44,9 +46,8 @@ def main() -> int:
             return 0
         owner_user = get_user_by_email(db, owner_email)
         if owner_user is None:
-            owner_user = User(
-                email=owner_email, full_name=owner_email.split("@")[0], avatar_color=avatar_color_for(owner_email)
-            )
+            name = DEFAULT_OWNER[0] if owner_email == DEFAULT_OWNER[1] else owner_email.split("@")[0]
+            owner_user = User(email=owner_email, full_name=name, avatar_color=avatar_color_for(owner_email))
             db.add(owner_user)
         teammates = [User(email=email, full_name=name, avatar_color=avatar_color_for(email)) for name, email in PEOPLE]
         db.add_all(teammates)
@@ -82,7 +83,7 @@ def main() -> int:
             },
         )
     print("Seeded organization 'Northwind Labs' with project ATLAS.")
-    print(f"Sign in with Microsoft as {owner_email} to open it.")
+    print(f"Owner: {owner_email}. Sign in with Microsoft as that account, or pick any demo user with DEV_LOGIN=true.")
     return 0
 
 

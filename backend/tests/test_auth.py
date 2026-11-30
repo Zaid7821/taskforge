@@ -153,3 +153,33 @@ def test_ranking_properties():
     m = rank_between(a, b)
     assert a < m < b
     assert rank_before(a) < a
+
+
+def test_dev_login_is_off_by_default(make_user):
+    make_user("Dev", "dev@example.com")
+    c = ApiClient()
+    assert ok(c.get("/api/v1/auth/methods")) == {"entra": True, "dev_login": False}
+    assert c.get("/api/v1/auth/dev/users").status_code == 404
+    assert c.post("/api/v1/auth/dev/login", json={"email": "dev@example.com"}).status_code == 404
+
+
+def test_dev_login_when_enabled(make_user, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "dev_login", True)
+    make_user("Dev", "dev@example.com")
+    c = ApiClient()
+    assert "dev@example.com" in [u["email"] for u in ok(c.get("/api/v1/auth/dev/users"))]
+    assert c.post("/api/v1/auth/dev/login", json={"email": "nobody@example.com"}).status_code == 401
+    ok(c.post("/api/v1/auth/dev/login", json={"email": "DEV@example.com"}))
+    assert ok(c.get("/api/v1/auth/me"))["email"] == "dev@example.com"
+
+
+def test_dev_login_refused_in_production():
+    import pytest
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    with pytest.raises(ValidationError, match="DEV_LOGIN"):
+        Settings(environment="production", dev_login=True, secret_key="x" * 40)

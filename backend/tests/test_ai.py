@@ -190,7 +190,7 @@ def test_provider_presets():
     from app.core.config import Settings
 
     groq = Settings(secret_key="x" * 40, ai_provider="groq", ai_api_key="k")
-    assert groq.ai_endpoint == ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile")
+    assert groq.ai_endpoint == ("https://api.groq.com/openai/v1", "openai/gpt-oss-120b")
     custom = Settings(secret_key="x" * 40, ai_provider="groq", ai_api_key="k", ai_model="llama-3.1-8b-instant")
     assert custom.ai_endpoint[1] == "llama-3.1-8b-instant"
     with pytest.raises(ValueError):
