@@ -33,7 +33,9 @@ PEOPLE = [
 
 
 def main() -> int:
-    if get_settings().environment == "production":
+    settings = get_settings()
+    if settings.environment == "production" and not settings.dev_login:
+        # Production only gets demo data in the explicit, access-code-protected demo mode.
         print("Refusing to seed demo users in production.", file=sys.stderr)
         return 1
     owner_email = normalize_email(os.environ.get("SEED_OWNER_EMAIL") or DEFAULT_OWNER[1])

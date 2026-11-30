@@ -6,7 +6,11 @@ from pydantic import BaseModel, Field
 from app.schemas.common import ORM
 
 
-class DevLoginIn(BaseModel):
+class DevAccessIn(BaseModel):
+    access_code: str = Field(default="", max_length=256)
+
+
+class DevLoginIn(DevAccessIn):
     email: str = Field(min_length=3, max_length=320)
 
 

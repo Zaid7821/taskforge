@@ -74,7 +74,7 @@ on Render; Vercel hosts only the Next.js app and forwards `/api/*` to Render (sa
    `backend/`), `taskforge-db` (PostgreSQL 16) and `taskforge-redis`. When asked, fill in:
    * `PUBLIC_WEB_URL` = your Vercel URL, e.g. `https://taskforge.vercel.app`
    * `CORS_ORIGINS` = `["https://taskforge.vercel.app"]`
-   * `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` (required; the API won't start without them)
+   * `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`: leave empty while in demo mode (below)
    * `AI_API_KEY` (Groq key)
 
    Migrations run automatically on start. Check `https://taskforge-api.onrender.com/api/health`.
@@ -85,6 +85,12 @@ on Render; Vercel hosts only the Next.js app and forwards `/api/*` to Render (sa
 3. **Entra app registration:** add redirect URI `https://taskforge.vercel.app/api/v1/auth/entra/callback`.
 4. Use one fixed Vercel domain. Preview deployments get other URLs, where Microsoft sign-in fails
    because the redirect URI and `CORS_ORIGINS` don't match.
+
+**Temporary demo mode** (the blueprint's default until Entra is set up): `DEV_LOGIN=true` plus a
+Render-generated `DEMO_ACCESS_CODE` (taskforge-api → Environment). The login page asks for that code and
+then lets you pick any demo user; the demo data is loaded automatically on first start. Anyone with the
+code can act as any user, so share it carefully. To switch to Microsoft sign-in: set the `ENTRA_*`
+values, delete `DEV_LOGIN` and `DEMO_ACCESS_CODE`, and remove `dockerCommand` from `render.yaml`.
 
 Free-plan limits: the API sleeps after 15 minutes idle (first request then takes ~1 minute), the free
 database expires after 30 days, and the free service has no disk, so attachments are lost on restart.

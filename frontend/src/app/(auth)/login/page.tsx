@@ -3,7 +3,8 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/misc";
 import { errorMessage, get, post } from "@/lib/api";
 
@@ -22,6 +23,7 @@ const FALLBACK = "Microsoft sign-in didn’t complete. Please try again.";
 interface Methods {
   entra: boolean;
   dev_login: boolean;
+  access_code_required: boolean;
 }
 interface DevUser {
   email: string;
@@ -40,19 +42,45 @@ function MicrosoftLogo() {
   );
 }
 
-/** Development only (DEV_LOGIN=true on the API): pick any existing user. */
-function DevLogin({ next }: { next: string }) {
+/** DEV_LOGIN=true on the API: pick any existing user (after the demo access code, when one is set). */
+function DevLogin({ next, codeRequired }: { next: string; codeRequired: boolean }) {
   const router = useRouter();
   const qc = useQueryClient();
-  const users = useQuery({ queryKey: ["dev-users"], queryFn: () => get<DevUser[]>("/auth/dev/users") });
+  const [draft, setDraft] = useState("");
+  const [code, setCode] = useState<string | null>(codeRequired ? null : "");
+  const users = useQuery({
+    queryKey: ["dev-users", code],
+    queryFn: () => post<DevUser[]>("/auth/dev/users", { access_code: code }),
+    enabled: code !== null,
+    retry: false,
+  });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  if (code === null || (codeRequired && users.isError)) {
+    return (
+      <form
+        className="grid gap-2 rounded-lg border border-dashed p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setCode(draft.trim());
+        }}
+      >
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Demo access</p>
+        {users.isError && <p role="alert" className="text-sm text-destructive">{errorMessage(users.error)}</p>}
+        <Field label="Access code" htmlFor="demo-code">
+          <Input id="demo-code" type="password" autoComplete="off" value={draft} onChange={(e) => setDraft(e.target.value)} required />
+        </Field>
+        <Button type="submit" variant="secondary" loading={users.isFetching}>Continue</Button>
+      </form>
+    );
+  }
 
   async function signInAs(email: string) {
     setBusy(email);
     setError(null);
     try {
-      await post("/auth/dev/login", { email });
+      await post("/auth/dev/login", { email, access_code: code ?? "" });
       await qc.invalidateQueries({ queryKey: ["session"] });
       router.replace(next);
     } catch (err) {
@@ -63,7 +91,7 @@ function DevLogin({ next }: { next: string }) {
 
   return (
     <div className="grid gap-2 rounded-lg border border-dashed p-3">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Development sign-in</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Demo sign-in</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {users.isLoading && <p className="text-sm text-muted-foreground">Loading users…</p>}
       {users.data?.length === 0 && (
@@ -96,12 +124,14 @@ function SignIn() {
   const error = code ? (ERRORS[code] ?? FALLBACK) : null;
   const n = params.get("next");
   const next = n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
-  const entra = methods.data?.entra ?? true;
+  const entra = methods.data?.entra ?? false;
 
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Welcome to Orbit</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Sign in with your work Microsoft account.</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {entra || !methods.data ? "Sign in with your work Microsoft account." : "Sign in to explore the demo workspace."}
+      </p>
       <div className="mt-8 grid gap-4">
         {error && (
           <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -118,7 +148,7 @@ function SignIn() {
             Sign in with Microsoft
           </a>
         )}
-        {methods.data?.dev_login && <DevLogin next={next} />}
+        {methods.data?.dev_login && <DevLogin next={next} codeRequired={methods.data.access_code_required} />}
       </div>
     </>
   );

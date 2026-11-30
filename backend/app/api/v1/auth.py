@@ -16,9 +16,9 @@ from app.core import ratelimit
 from app.core.config import get_settings
 from app.core.errors import AppError, NotFound, Unauthorized
 from app.core.logging import log
-from app.core.security import create_token
+from app.core.security import constant_time_equals, create_token
 from app.models import Organization, OrganizationMember, User
-from app.schemas.auth import DevLoginIn, MeOut, UpdateProfileIn, WsTicketOut
+from app.schemas.auth import DevAccessIn, DevLoginIn, MeOut, UpdateProfileIn, WsTicketOut
 from app.schemas.common import Message
 from app.services import auth as auth_service
 from app.services import entra
@@ -41,26 +41,35 @@ def _login_error(code: str) -> RedirectResponse:
 def sign_in_methods():
     """Which sign-in options the login page should offer."""
     s = get_settings()
-    return {"entra": s.entra_configured, "dev_login": s.dev_login}
+    return {
+        "entra": s.entra_configured,
+        "dev_login": s.dev_login,
+        "access_code_required": s.dev_login and bool(s.demo_access_code.strip()),
+    }
 
 
-def _require_dev_login() -> None:
-    if not get_settings().dev_login:
+def _require_dev_login(request: Request, access_code: str) -> None:
+    s = get_settings()
+    if not s.dev_login:
         raise NotFound("Not found")
+    ratelimit.hit("dev-login", client_ip(request) or "?", limit=s.login_rate_limit)
+    expected = s.demo_access_code.strip()
+    if expected and not constant_time_equals(access_code.strip(), expected):
+        raise Unauthorized("Wrong access code", code="invalid_access_code")
 
 
-@router.get("/dev/users")
-def dev_users(db: DB):
+@router.post("/dev/users")
+def dev_users(body: DevAccessIn, request: Request, db: DB):
     """DEV_LOGIN only: the users you can sign in as."""
-    _require_dev_login()
+    _require_dev_login(request, body.access_code)
     rows = db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.full_name).limit(100)).all()
     return [{"email": u.email, "full_name": u.full_name, "avatar_color": u.avatar_color} for u in rows]
 
 
 @router.post("/dev/login", response_model=MeOut)
 def dev_login(body: DevLoginIn, request: Request, response: Response, db: DB):
-    """DEV_LOGIN only: sign in as an existing user without Microsoft. Never enabled in production."""
-    _require_dev_login()
+    """DEV_LOGIN only: sign in as an existing user without Microsoft (needs DEMO_ACCESS_CODE in production)."""
+    _require_dev_login(request, body.access_code)
     user = auth_service.get_user_by_email(db, body.email)
     if user is None or not user.is_active:
         raise Unauthorized("No active user with that email", code="invalid_credentials")

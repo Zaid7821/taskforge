@@ -44,9 +44,11 @@ class Settings(BaseSettings):
     # Browser-facing origin of the web app; the OAuth redirect URI is built from it and must be
     # registered in Entra as <public_web_url>/api/v1/auth/entra/callback.
     public_web_url: str = "http://localhost:3000"
-    # Development only: sign in as any existing user without Microsoft (for local testing with demo data).
-    # Refused when ENVIRONMENT=production. Entra values may be left empty while this is on.
+    # Sign in as any existing user without Microsoft (local testing / temporary demos with sample data).
+    # Entra values may be left empty while this is on. In production it additionally requires
+    # DEMO_ACCESS_CODE (>= 20 chars), which every dev sign-in must present. Remove both once Entra is set up.
     dev_login: bool = False
+    demo_access_code: str = ""
 
     rate_limit_enabled: bool = True
     login_rate_limit: int = 20  # sign-in attempts per window per ip
@@ -69,8 +71,8 @@ class Settings(BaseSettings):
             raise ValueError("SECRET_KEY must be set (see .env.example)")
         if self.environment == "production" and len(self.secret_key) < 32:
             raise ValueError("SECRET_KEY must be at least 32 characters in production")
-        if self.dev_login and self.environment == "production":
-            raise ValueError("DEV_LOGIN must not be enabled in production")
+        if self.dev_login and self.environment == "production" and len(self.demo_access_code.strip()) < 20:
+            raise ValueError("DEV_LOGIN in production requires DEMO_ACCESS_CODE of at least 20 characters")
         missing = [
             name
             for name in ("entra_tenant_id", "entra_client_id", "entra_client_secret")

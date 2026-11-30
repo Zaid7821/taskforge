@@ -158,8 +158,8 @@ def test_ranking_properties():
 def test_dev_login_is_off_by_default(make_user):
     make_user("Dev", "dev@example.com")
     c = ApiClient()
-    assert ok(c.get("/api/v1/auth/methods")) == {"entra": True, "dev_login": False}
-    assert c.get("/api/v1/auth/dev/users").status_code == 404
+    assert ok(c.get("/api/v1/auth/methods")) == {"entra": True, "dev_login": False, "access_code_required": False}
+    assert c.post("/api/v1/auth/dev/users", json={}).status_code == 404
     assert c.post("/api/v1/auth/dev/login", json={"email": "dev@example.com"}).status_code == 404
 
 
@@ -169,7 +169,7 @@ def test_dev_login_when_enabled(make_user, monkeypatch):
     monkeypatch.setattr(get_settings(), "dev_login", True)
     make_user("Dev", "dev@example.com")
     c = ApiClient()
-    assert "dev@example.com" in [u["email"] for u in ok(c.get("/api/v1/auth/dev/users"))]
+    assert "dev@example.com" in [u["email"] for u in ok(c.post("/api/v1/auth/dev/users", json={}))]
     assert c.post("/api/v1/auth/dev/login", json={"email": "nobody@example.com"}).status_code == 401
     ok(c.post("/api/v1/auth/dev/login", json={"email": "DEV@example.com"}))
     assert ok(c.get("/api/v1/auth/me"))["email"] == "dev@example.com"
@@ -181,8 +181,39 @@ def test_dev_login_refused_in_production():
 
     from app.core.config import Settings
 
-    with pytest.raises(ValidationError, match="DEV_LOGIN"):
+    with pytest.raises(ValidationError, match="DEMO_ACCESS_CODE"):
         Settings(environment="production", dev_login=True, secret_key="x" * 40)
+    with pytest.raises(ValidationError, match="DEMO_ACCESS_CODE"):
+        Settings(environment="production", dev_login=True, secret_key="x" * 40, demo_access_code="short")
+    # Demo mode with a strong code may start without Entra.
+    s = Settings(
+        environment="production",
+        dev_login=True,
+        secret_key="x" * 40,
+        demo_access_code="c" * 24,
+        entra_tenant_id="",
+        entra_client_id="",
+        entra_client_secret="",
+    )
+    assert not s.entra_configured
+
+
+def test_demo_access_code_is_enforced(make_user, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "dev_login", True)
+    monkeypatch.setattr(get_settings(), "demo_access_code", "correct-horse-battery-staple")
+    make_user("Dev", "dev@example.com")
+    c = ApiClient()
+    assert ok(c.get("/api/v1/auth/methods"))["access_code_required"] is True
+    assert c.post("/api/v1/auth/dev/users", json={}).status_code == 401
+    assert c.post("/api/v1/auth/dev/users", json={"access_code": "wrong"}).status_code == 401
+    r = c.post("/api/v1/auth/dev/login", json={"email": "dev@example.com", "access_code": "wrong"})
+    assert r.status_code == 401 and c.get("/api/v1/auth/me").status_code == 401
+    code = {"access_code": "correct-horse-battery-staple"}
+    assert ok(c.post("/api/v1/auth/dev/users", json=code))
+    ok(c.post("/api/v1/auth/dev/login", json={"email": "dev@example.com", **code}))
+    assert ok(c.get("/api/v1/auth/me"))["email"] == "dev@example.com"
 
 
 def test_plain_postgres_urls_use_psycopg_driver():

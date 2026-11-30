@@ -16,6 +16,9 @@ services:
     # attachments are lost on every deploy/restart. For real use switch to `starter` and uncomment `disk`.
     plan: free
     healthCheckPath: /api/health
+    # Migrate, load the demo data if it isn't there yet (only allowed in demo mode; a no-op afterwards),
+    # then serve. Once Entra is set up and demo mode is removed, delete this line to use the image's CMD.
+    dockerCommand: sh -c "alembic upgrade head && (python -m app.seed || true) && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*' --workers 1"
     autoDeploy: true
     # disk:
     #   name: uploads
@@ -51,7 +54,16 @@ services:
       # Same origin as a JSON list, e.g. ["https://taskforge.vercel.app"]. Also checked on WebSockets.
       - key: CORS_ORIGINS
         sync: false
-      # Microsoft Entra app registration. Redirect URI: <PUBLIC_WEB_URL>/api/v1/auth/entra/callback
+      # TEMPORARY DEMO MODE: no Microsoft sign-in yet. The login page asks for DEMO_ACCESS_CODE (generated
+      # by Render: taskforge-api → Environment) and then lets you pick any demo user. Anyone with the code
+      # can act as any user, so share it carefully. When Entra is ready: set ENTRA_*, delete DEV_LOGIN and
+      # DEMO_ACCESS_CODE, and remove dockerCommand above.
+      - key: DEV_LOGIN
+        value: "true"
+      - key: DEMO_ACCESS_CODE
+        generateValue: true
+      # Microsoft Entra app registration (leave empty while in demo mode).
+      # Redirect URI: <PUBLIC_WEB_URL>/api/v1/auth/entra/callback
       - key: ENTRA_TENANT_ID
         sync: false
       - key: ENTRA_CLIENT_ID
