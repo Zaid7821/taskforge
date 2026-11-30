@@ -65,6 +65,32 @@ How accounts work:
   keeps its Orbit session (refreshed every 15 minutes, up to 14 days). To cut access immediately, also set
   `is_active = false` on the user in Orbit; their next refresh then fails.
 
+## Hosted deployment: Render (backend) + Vercel (frontend)
+
+The API needs WebSockets, a persistent disk for attachments and a long-running process, so it runs
+on Render; Vercel hosts only the Next.js app and forwards `/api/*` to Render (same-origin cookies).
+
+1. **Render → New → Blueprint →** this repo. `render.yaml` creates `taskforge-api` (Docker,
+   `backend/`), `taskforge-db` (PostgreSQL 16) and `taskforge-redis`. When asked, fill in:
+   * `PUBLIC_WEB_URL` = your Vercel URL, e.g. `https://taskforge.vercel.app`
+   * `CORS_ORIGINS` = `["https://taskforge.vercel.app"]`
+   * `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` (required; the API won't start without them)
+   * `AI_API_KEY` (Groq key)
+
+   Migrations run automatically on start. Check `https://taskforge-api.onrender.com/api/health`.
+2. **Vercel → Import project →** this repo, **"Import single project" for `frontend`** (not the
+   grouped "Services" option). Environment variables (read at build time; redeploy after changes):
+   * `BACKEND_URL` = `https://taskforge-api.onrender.com`
+   * `NEXT_PUBLIC_WS_URL` = `wss://taskforge-api.onrender.com`
+3. **Entra app registration:** add redirect URI `https://taskforge.vercel.app/api/v1/auth/entra/callback`.
+4. Use one fixed Vercel domain. Preview deployments get other URLs, where Microsoft sign-in fails
+   because the redirect URI and `CORS_ORIGINS` don't match.
+
+Free-plan limits: the API sleeps after 15 minutes idle (first request then takes ~1 minute), the free
+database expires after 30 days, and the free service has no disk, so attachments are lost on restart.
+Switch the API to `starter` with the `disk` block in `render.yaml`, and the database to a paid plan,
+before real use.
+
 ## 4. Configuration
 
 All configuration is environment-based; see `.env.example` (Compose), `backend/.env.example`

@@ -1,0 +1,83 @@
+# Render Blueprint for the Orbit / TaskForge backend (FastAPI + PostgreSQL + Redis).
+# The Next.js frontend is deployed separately on Vercel (root directory: frontend).
+#
+# Render dashboard → New → Blueprint → pick this repo. You are asked for the `sync: false` values.
+# See docs/DEPLOYMENT.md, "Render (backend) + Vercel (frontend)".
+
+services:
+  - type: web
+    name: taskforge-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: singapore
+    # Free: sleeps after 15 min idle (~1 min cold start) and has no persistent disk, so uploaded
+    # attachments are lost on every deploy/restart. For real use switch to `starter` and uncomment `disk`.
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    # disk:
+    #   name: uploads
+    #   mountPath: /app/var/uploads
+    #   sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: taskforge-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: taskforge-redis
+          property: connectionString
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: EXPOSE_DOCS
+        value: "false"
+      - key: LOG_JSON
+        value: "true"
+      # Your Vercel URL, e.g. https://taskforge.vercel.app (no trailing slash).
+      - key: PUBLIC_WEB_URL
+        sync: false
+      # Same origin as a JSON list, e.g. ["https://taskforge.vercel.app"]. Also checked on WebSockets.
+      - key: CORS_ORIGINS
+        sync: false
+      # Microsoft Entra app registration. Redirect URI: <PUBLIC_WEB_URL>/api/v1/auth/entra/callback
+      - key: ENTRA_TENANT_ID
+        sync: false
+      - key: ENTRA_CLIENT_ID
+        sync: false
+      - key: ENTRA_CLIENT_SECRET
+        sync: false
+      - key: AI_PROVIDER
+        value: groq
+      - key: AI_MODEL
+        value: openai/gpt-oss-120b
+      - key: AI_API_KEY
+        sync: false
+
+  - type: keyvalue
+    name: taskforge-redis
+    region: singapore
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # reachable only from services in this Render account
+
+databases:
+  - name: taskforge-db
+    region: singapore
+    # Free Postgres expires after 30 days; use basic-256mb (or larger) for anything you want to keep.
+    plan: free
+    databaseName: orbit
+    user: orbit
+    postgresMajorVersion: "16"
+    ipAllowList: [] # reachable only from services in this Render account

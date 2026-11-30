@@ -82,6 +82,10 @@ class Settings(BaseSettings):
             # "common"/"organizations" would let any Microsoft tenant in; this app is single-tenant.
             raise ValueError("ENTRA_TENANT_ID must be your directory (tenant) ID GUID")
         self.public_web_url = self.public_web_url.rstrip("/")
+        # Hosts like Render/Heroku hand out postgres:// or postgresql:// URLs; use the psycopg 3 driver.
+        for prefix in ("postgres://", "postgresql://"):
+            if self.database_url.startswith(prefix):
+                self.database_url = "postgresql+psycopg://" + self.database_url[len(prefix) :]
         if self.ai_provider != "disabled" and not self.ai_api_key:
             raise ValueError(f"AI_API_KEY is required when AI_PROVIDER={self.ai_provider}")
         return self

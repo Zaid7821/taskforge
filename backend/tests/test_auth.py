@@ -183,3 +183,10 @@ def test_dev_login_refused_in_production():
 
     with pytest.raises(ValidationError, match="DEV_LOGIN"):
         Settings(environment="production", dev_login=True, secret_key="x" * 40)
+
+
+def test_plain_postgres_urls_use_psycopg_driver():
+    from app.core.config import Settings
+
+    for url in ("postgres://u:p@h:5432/db", "postgresql://u:p@h:5432/db"):
+        assert Settings(database_url=url).database_url == "postgresql+psycopg://u:p@h:5432/db"
